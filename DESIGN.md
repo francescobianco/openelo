@@ -71,6 +71,9 @@ risultati; l'ultimo turno si può annullare finché non ha risultati.
 Scacchiera, bianco, nero (`NULL` = riposo), risultato (`1-0`, `0-1`,
 `1/2-1/2`, `+-`, `-+`, `0-0`, `bye`), link alla partita online.
 
+**Chi inserisce i risultati:** per ora **solo il creatore del torneo**.
+L'inserimento da parte dei giocatori resta un'ipotesi futura (roadmap).
+
 ---
 
 ## 4. Abbinamenti

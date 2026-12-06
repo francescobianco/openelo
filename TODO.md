@@ -15,7 +15,7 @@ partita, annulla ultimo turno, concludi/riapri, classifica con spareggi,
 pagine pubbliche (`?page=explore`, `?page=tournament&id=N`).
 
 - [ ] Esportazione TRF + motore esterno JaVaFo / bbpPairings (verificare licenza JaVaFo)
-- [ ] Risultati inseriti dai giocatori, con conferma dell'avversario
+- [ ] (futuro, non ora: per adesso i risultati li carica solo il creatore del torneo) Risultati inseriti dai giocatori, con conferma dell'avversario
 - [ ] Email: abbinamento del turno, promemoria scadenza
 - [ ] Iscrizione online dalla pagina pubblica
 - [ ] Spareggio Buchholz con correzione FIDE per i forfait / partite non giocate
