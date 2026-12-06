@@ -1,32 +1,27 @@
 <?php
 /**
- * Chess School Platform - Landing page
+ * Tournament Platform - Landing page
  *
- * New mission: a platform to run chess courses and chess schools, with the
- * independent instructor as the primary user.
+ * Mission (December 2026): OpenELO is a tournament management and tournament
+ * direction system. Anyone creates an account, creates tournaments, registers
+ * players, launches rounds; standings and pairings are public. The flagship
+ * format is the asynchronous tournament, one round per week.
  *
- * The previous landing page (decentralized Elo rating system) is preserved
- * untouched in src/pages/home_rating.php and is still reachable at
- * ?page=home_rating.
+ * Previous landing pages are preserved and still reachable:
+ *  - chess school platform (Aug 2026): src/pages/home_school.php (?page=home_school)
+ *  - decentralized Elo rating system:  src/pages/home_rating.php (?page=home_rating)
  */
 
 require_once SRC_PATH . '/auth.php';
+require_once SRC_PATH . '/tournament_view.php';
 
-// Logged-in instructors go straight to their dashboard: the landing page is
-// for visitors only.
+// Logged-in organizers go straight to their dashboard
 if (isLoggedIn()) {
     header('Location: ?page=dashboard');
     exit;
 }
 
-$db = Database::get();
-
-// Platform-wide numbers (only shown once there is something to show)
-$stats = [
-    'instructors' => (int)$db->query("SELECT COUNT(*) FROM instructors WHERE deleted_at IS NULL AND status = 'active'")->fetchColumn(),
-    'classes'     => (int)$db->query("SELECT COUNT(*) FROM classes WHERE deleted_at IS NULL")->fetchColumn(),
-    'students'    => (int)$db->query("SELECT COUNT(*) FROM students WHERE deleted_at IS NULL")->fetchColumn(),
-];
+$publicTournaments = getPublicTournaments(6);
 ?>
 
 <section class="hero">
@@ -34,98 +29,73 @@ $stats = [
     <span class="hero-piece hero-piece-2" aria-hidden="true">♜</span>
     <span class="hero-piece hero-piece-3" aria-hidden="true">♟</span>
     <span class="hero-piece hero-piece-4" aria-hidden="true">♛</span>
-    <h1><?= __('school_hero_title') ?></h1>
-    <p><?= __('school_hero_subtitle') ?></p>
+    <h1><?= __('tour_hero_title') ?></h1>
+    <p><?= __('tour_hero_subtitle') ?></p>
     <div class="hero-buttons">
-        <a href="?page=register" class="btn btn-primary"><?= __('school_hero_cta') ?></a>
-        <a href="?page=login" class="btn btn-secondary"><?= __('school_hero_secondary') ?></a>
+        <a href="?page=register" class="btn btn-primary"><?= __('tour_hero_cta') ?></a>
+        <a href="?page=login" class="btn btn-secondary"><?= __('tour_hero_secondary') ?></a>
     </div>
 </section>
-
-<?php if ($stats['instructors'] > 0): ?>
-<section class="stats">
-    <div class="stat-card">
-        <div class="number"><?= $stats['instructors'] ?></div>
-        <div class="label"><?= getCurrentLang() === 'it' ? 'Istruttori' : 'Instructors' ?></div>
-    </div>
-    <div class="stat-card">
-        <div class="number"><?= $stats['classes'] ?></div>
-        <div class="label"><?= __('nav_classes') ?></div>
-    </div>
-    <div class="stat-card">
-        <div class="number"><?= $stats['students'] ?></div>
-        <div class="label"><?= __('nav_students') ?></div>
-    </div>
-</section>
-<?php endif; ?>
 
 <section class="features">
-    <h2><?= __('school_features_title') ?></h2>
+    <h2><?= __('tour_features_title') ?></h2>
     <div class="features-grid">
         <div class="feature-card">
-            <div class="feature-icon">♜</div>
-            <h3><?= __('school_feature_1_title') ?></h3>
-            <p><?= __('school_feature_1_desc') ?></p>
+            <div class="feature-icon">📅</div>
+            <h3><?= __('tour_feature_1_title') ?></h3>
+            <p><?= __('tour_feature_1_desc') ?></p>
         </div>
         <div class="feature-card">
-            <div class="feature-icon">♝</div>
-            <h3><?= __('school_feature_2_title') ?></h3>
-            <p><?= __('school_feature_2_desc') ?></p>
+            <div class="feature-icon">♞</div>
+            <h3><?= __('tour_feature_2_title') ?></h3>
+            <p><?= __('tour_feature_2_desc') ?></p>
         </div>
         <div class="feature-card">
-            <div class="feature-icon">♛</div>
-            <h3><?= __('school_feature_3_title') ?></h3>
-            <p><?= __('school_feature_3_desc') ?></p>
+            <div class="feature-icon">🏆</div>
+            <h3><?= __('tour_feature_3_title') ?></h3>
+            <p><?= __('tour_feature_3_desc') ?></p>
         </div>
         <div class="feature-card">
-            <div class="feature-icon">♚</div>
-            <h3><?= __('school_feature_4_title') ?></h3>
-            <p><?= __('school_feature_4_desc') ?></p>
+            <div class="feature-icon">🌐</div>
+            <h3><?= __('tour_feature_4_title') ?></h3>
+            <p><?= __('tour_feature_4_desc') ?></p>
         </div>
     </div>
 </section>
 
 <section class="how-it-works">
-    <h2><?= __('school_how_it_works') ?></h2>
+    <h2><?= __('tour_how_it_works') ?></h2>
     <div class="steps">
+        <?php for ($i = 1; $i <= 4; $i++): ?>
         <div class="step">
-            <div class="step-number">1</div>
-            <span><?= __('school_step_1') ?></span>
+            <div class="step-number"><?= $i ?></div>
+            <span><?= __('tour_step_' . $i) ?></span>
         </div>
-        <div class="step">
-            <div class="step-number">2</div>
-            <span><?= __('school_step_2') ?></span>
-        </div>
-        <div class="step">
-            <div class="step-number">3</div>
-            <span><?= __('school_step_3') ?></span>
-        </div>
-        <div class="step">
-            <div class="step-number">4</div>
-            <span><?= __('school_step_4') ?></span>
-        </div>
+        <?php endfor; ?>
     </div>
 </section>
 
-<section class="fsi-section">
-    <div class="fsi-card">
-        <h2><?= __('fsi_title') ?></h2>
-        <p class="fsi-subtitle"><?= __('fsi_subtitle') ?></p>
-
-        <div class="fsi-pills">
-            <span class="fsi-pill">♟ <?= __('fsi_item_1') ?></span>
-            <span class="fsi-pill">🏆 <?= __('fsi_item_2') ?></span>
-            <span class="fsi-pill">🎒 <?= __('fsi_item_3') ?></span>
-            <span class="fsi-pill">♜ <?= __('fsi_item_4') ?></span>
-        </div>
-
-        <p class="fsi-note"><?= __('fsi_note') ?></p>
+<section class="circuits-section container">
+    <div class="section-header">
+        <h2><?= __('tour_public_title') ?></h2>
+        <?php if (!empty($publicTournaments)): ?>
+        <a href="?page=explore" class="btn btn-secondary"><?= __('nav_public_tournaments') ?></a>
+        <?php endif; ?>
     </div>
+    <?php if (empty($publicTournaments)): ?>
+    <p class="empty-state"><?= __('tour_public_none') ?></p>
+    <?php else: ?>
+    <div class="circuits-grid">
+        <?php foreach ($publicTournaments as $t): ?>
+        <?= tournamentCard($t) ?>
+        <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
 </section>
 
 <section class="cta-final">
-    <h2><?= __('school_cta_title') ?></h2>
+    <h2><?= __('tour_cta_title') ?></h2>
     <div class="hero-buttons">
-        <a href="?page=register" class="btn btn-primary"><?= __('school_hero_cta') ?></a>
+        <a href="?page=register" class="btn btn-primary"><?= __('tour_hero_cta') ?></a>
     </div>
 </section>

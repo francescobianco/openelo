@@ -1,7 +1,7 @@
 {
   "name": "OpenELO",
   "short_name": "OpenELO",
-  "description": "Gestisci facilmente corsi di scacchi e laboratori scolastici",
+  "description": "Tornei di scacchi, un turno a settimana",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F1F6FA",

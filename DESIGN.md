@@ -1,16 +1,141 @@
 # OpenElo – Design Document
 
-> **Nota di missione (agosto 2026).**
-> Il progetto cambia missione: da sistema di rating decentralizzato a
-> **piattaforma per la gestione di corsi e scuole di scacchi**.
-> L'utente principale è **l'istruttore indipendente**.
-> Il documento originale sul sistema di rating è conservato integralmente in
-> [Appendice A](#appendice-a--missione-precedente-sistema-di-rating): non è
-> stato eliminato nulla, né dai documenti né dal codice.
+> **Nota di missione (dicembre 2026).**
+> Il progetto cambia di nuovo missione: da piattaforma per corsi e scuole di
+> scacchi a **sistema di gestione e conduzione tornei**.
+> Le missioni precedenti sono conservate integralmente:
+> [Appendice B](#appendice-b--missione-agosto-2026-scuole-di-scacchi) (scuole)
+> e [Appendice A](#appendice-a--missione-precedente-sistema-di-rating) (rating).
+> Non è stato eliminato nulla, né dai documenti né dal codice.
 
 ---
 
 ## 1. Visione (missione attuale)
+
+> **Payoff: tornei di scacchi, un turno a settimana.**
+
+Chiunque crea un account e può:
+
+* creare **tornei**
+* **iscrivere i giocatori**
+* **lanciare i turni**
+* tenere **pubblici classifica e abbinamenti**
+
+Le partite si giocano **offline** (alla scacchiera), **online su una
+piattaforma indipendente da OpenELO** (Lichess, Chess.com, ...) oppure in modo
+**ibrido**. OpenELO non ospita le partite: conduce il torneo.
+
+L'idea principale è il **torneo asincrono, un turno per settimana**: ogni turno
+ha una scadenza, i giocatori si accordano su quando giocare, l'organizzatore
+registra i risultati e lancia il turno successivo.
+
+---
+
+## 2. Utente principale
+
+L'**organizzatore** (direttore di torneo): circolo, istruttore, gruppo di
+amici, community online. Ha un account vero (la tabella `instructors` è
+riusata come account generico) e gestisce solo i propri tornei.
+
+Il **giocatore** e il **pubblico** non hanno bisogno di account: consultano la
+pagina pubblica del torneo.
+
+---
+
+## 3. Concetti fondamentali
+
+### 3.1 Torneo (`tournaments`)
+
+Nome, descrizione/regolamento, sede, modalità (`offline` / `online` /
+`hybrid`), piattaforma online, sistema (`swiss` / `round_robin`), turni
+previsti (solo svizzero), giorni per turno (default 7), cadenza, data di
+inizio, visibilità pubblica.
+Stato: `registration` → `running` → `finished` (riapribile).
+
+### 3.2 Giocatore (`tournament_players`)
+
+Iscritto a **un** torneo: nome, cognome, elo, circolo, nickname online, email.
+Il numero di tabellone (`seed`) viene congelato al lancio del primo turno
+(elo decrescente, poi ordine di iscrizione). Un giocatore che ha già giocato
+non si cancella: si **ritira** (`status = withdrawn`) e non viene più abbinato.
+`student_id` è il ponte opzionale verso gli studenti dell'area scuola.
+
+### 3.3 Turno (`tournament_rounds`)
+
+Numero, data di lancio, **scadenza** (lancio + giorni per turno), stato
+`open` / `closed`. Un turno si lancia solo quando il precedente ha tutti i
+risultati; l'ultimo turno si può annullare finché non ha risultati.
+
+### 3.4 Abbinamento (`tournament_pairings`)
+
+Scacchiera, bianco, nero (`NULL` = riposo), risultato (`1-0`, `0-1`,
+`1/2-1/2`, `+-`, `-+`, `0-0`, `bye`), link alla partita online.
+
+---
+
+## 4. Abbinamenti
+
+* **Svizzero** (variante olandese semplificata): gruppi di punteggio, metà
+  alta contro metà bassa, nessuna partita ripetuta (backtracking; solo se
+  impossibile si ammettono ripetizioni), bilanciamento colori, riposo al
+  giocatore con meno punti che non l'ha ancora avuto (vale 1 punto).
+  **Non è certificato FIDE.**
+* **Girone all'italiana**: tabelle di Berger (metodo del cerchio), generate
+  turno per turno a partire dai numeri di tabellone; le partite contro un
+  ritirato diventano forfait automatici.
+
+### Spareggi
+
+* svizzero: Buchholz Cut 1, Buchholz, Sonneborn-Berger, vittorie
+* girone: Sonneborn-Berger, vittorie
+
+### Motori di abbinamento esterni (roadmap)
+
+**JaVaFo** (Roberto Ricca, sistema olandese FIDE C.04.3, approvato FIDE, Java,
+input/output in formato TRF) e **bbpPairings** (open source, C++, approvato
+FIDE) sono i riferimenti per un abbinamento certificato. Ipotesi: esportazione
+TRF del torneo + motore esterno opzionale dove l'hosting permette di eseguirlo,
+con il motore interno come ripiego. Da verificare la licenza di JaVaFo prima di
+distribuirlo.
+
+---
+
+## 5. Rapporto con le missioni precedenti
+
+* **Scuola (ago 2026)**: pagine, tabelle e codice intatti, raggiungibili via
+  URL (`?page=home_school`, `?page=dashboard_school`, `?page=classes`, ...).
+  Una classe si può importare come elenco giocatori di un torneo.
+* **Rating (originale)**: intatto, raggiungibile via URL
+  (`?page=home_rating`, `?page=circuits`, ...). Ipotesi di riuso: i risultati
+  dei tornei alimentano il rating Elo di un circuito.
+
+---
+
+## 6. Lingua
+
+Invariato: multilingua completo, lancio **solo in italiano** (`FORCE_LANG=it`).
+
+---
+
+## 7. Roadmap
+
+* esportazione TRF e motore esterno (JaVaFo / bbpPairings)
+* inserimento risultati da parte dei giocatori, con conferma dell'avversario
+* notifiche email del turno (abbinamento, scadenza, promemoria)
+* iscrizione online dei giocatori dalla pagina pubblica
+* altri sistemi: eliminazione diretta, ladder (vedi idee nel TODO)
+* aggancio al rating Elo di circuito (motore legacy)
+
+---
+
+---
+
+# Appendice B — Missione agosto 2026 (scuole di scacchi)
+
+> Conservata per riferimento: il codice corrispondente è ancora nel repository
+> e funzionante.
+
+## 1. Visione
 
 > **Payoff: gestisci facilmente corsi di scacchi e laboratori scolastici.**
 
@@ -51,7 +176,7 @@ In futuro: scuole con più istruttori, ruoli, genitori con accesso in lettura.
 
 ---
 
-## 3. Concetti fondamentali (missione attuale)
+## 3. Concetti fondamentali 
 
 ### 3.1 Istruttore (`instructors`)
 
@@ -76,7 +201,7 @@ lo storico delle iscrizioni non viene mai perso.
 
 ---
 
-## 4. Modello dati (missione attuale)
+## 4. Modello dati 
 
 ```
 instructors ──< classes ──< class_students >── students >── instructors

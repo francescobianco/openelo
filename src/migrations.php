@@ -29,4 +29,7 @@ return [
     // --- Chess School Platform (instructors / classes / students) ---
     '20260821000001_create_instructors',
     '20260821000002_create_classes_and_students',
+
+    // --- Tournament Platform (tournaments / players / rounds / pairings) ---
+    '20261206000001_create_tournaments',
 ];

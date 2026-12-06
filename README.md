@@ -1,23 +1,21 @@
 # OpenELO
 
-> **Gestisci facilmente corsi di scacchi e laboratori scolastici.**
+> **Chess tournaments, one round a week.**
 
-Platform for chess instructors running **club courses and school workshops**:
-sign up, create your classes, add your kids, follow their progress.
+Tournament management and tournament direction system: anyone creates an
+account, creates tournaments, registers players and launches the rounds.
+**Standings and pairings are public**. Games are played over the board,
+online on an independent platform (Lichess, Chess.com, ...), or both:
+OpenELO never hosts the games, it directs the tournament.
 
-Two things drive every decision here:
+The flagship format is the **asynchronous tournament**: one round per week,
+each round with its own deadline.
 
-1. **Simplicity** — a course is set up in thirty seconds; nothing to install,
-   nothing to learn.
-2. **A smooth path into the Italian FSI circuit** — records stay complete and
-   tidy, so taking kids to youth games, provincial and school championships
-   does not mean rebuilding the lists every time. OpenELO is not an official
-   FSI service and does not replace it.
-
-> **Mission change (August 2026).** OpenELO started as a decentralized Elo
-> rating system for chess communities outside FIDE circuits. That product is
-> **still in the repository and still working** (see [Legacy](#legacy-rating-system)),
-> it is simply no longer the main entry point. See `DESIGN.md`.
+> **Mission change (December 2026).** OpenELO was first a decentralized Elo
+> rating system, then (August 2026) a platform for chess courses and schools.
+> Both products are **still in the repository and still working**
+> (see [Legacy](#legacy-products)), they are simply no longer the main entry
+> point. See `DESIGN.md`.
 
 ## Quick Start
 
@@ -30,18 +28,40 @@ Open http://localhost:8080
 
 ## Features
 
-### Chess school platform (current mission)
+### Tournament platform (current mission)
 
-- Instructor accounts: sign up, log in, email verification, password reset
-- Courses and school workshops handled the same way, with parent and teacher contacts
-- Classes: level, venue, schedule, dates, max students, archive
-- Students: contacts, guardian contacts for minors, level, rating, notes
-- Enrollments: a student can attend several classes; leaving a class keeps history
-- Every query is scoped to the logged-in instructor: no data is ever shared
+- Organizer accounts: sign up, log in, email verification, password reset
+- Tournaments: Swiss system or round robin, number of rounds, days per round
+  (7 = one round a week), time control, venue, offline / online / hybrid,
+  online platform, public or private
+- Players: one by one, pasted as a list (`Last First, rating, club`), or
+  imported from a school class; withdraw / reinstate keeps the history
+- Rounds: launch with one click, deadline = launch date + days per round,
+  cancel the last round while it has no results, finish / reopen
+- Pairings
+  - **Swiss** (Dutch flavour, simplified): score groups, top half vs bottom
+    half, no rematches (backtracking), colour balance, bye to the lowest
+    ranked player without one. Not FIDE-certified: see roadmap (JaVaFo / bbpPairings)
+  - **Round robin**: Berger schedule (circle method), generated round by
+    round; games against withdrawn players become forfeits automatically
+- Results: 1-0, 0-1, ½-½, forfeits, plus an optional link to the online game
+- Standings with tie-breaks: Buchholz Cut 1, Buchholz, Sonneborn-Berger, wins
+  (round robin: Sonneborn-Berger, wins) and a round-by-round grid
+- Public pages: `?page=explore` (all public tournaments) and
+  `?page=tournament&id=N` (standings, pairings, players) — no login needed
 
-### Legacy rating system
+Domain logic lives in `src/tournament.php`, view helpers in
+`src/tournament_view.php`.
 
-Still available, just unlinked from the main navigation:
+### Legacy products
+
+Both still available, just unlinked from the main navigation.
+
+**Chess school platform (Aug 2026)** — classes, students, enrollments.
+Reachable at `?page=home_school`, `?page=dashboard_school`, `?page=classes`,
+`?page=students`. Class rosters can be imported into a tournament.
+
+**Rating system (original mission)**
 
 - Decentralized rating system based on trust circuits
 - No login/password — everything works via email confirmations

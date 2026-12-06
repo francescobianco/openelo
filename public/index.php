@@ -25,10 +25,18 @@ $lang = getCurrentLang();
 $page = $_GET['page'] ?? 'home';
 
 // Valid pages
-// --- Chess school platform (current mission) ---
-$schoolPages = [
+// --- Tournament platform (current mission, Dec 2026) ---
+// Accounts (register/login/...) are shared with the school platform below.
+$tournamentPages = [
     'home', 'register', 'login', 'logout', 'verify', 'forgot_password', 'reset_password',
-    'dashboard', 'classes', 'class_detail', 'students', 'student_detail', 'account',
+    'dashboard', 'account', 'tournaments', 'tournament_manage', 'tournament', 'explore',
+];
+
+// --- LEGACY: chess school platform (Aug 2026 mission) ---
+// Kept fully working and reachable by URL, just no longer linked in the main nav.
+// Its rosters can still be imported into a tournament (tournament_manage, players tab).
+$schoolPages = [
+    'home_school', 'dashboard_school', 'classes', 'class_detail', 'students', 'student_detail',
 ];
 
 // --- Legacy OpenELO rating system (circuits / clubs / players / matches) ---
@@ -41,7 +49,7 @@ $legacyPages = [
     'about', 'security', 'api', 'favorites', 'formulas',
 ];
 
-$validPages = array_merge($schoolPages, $legacyPages);
+$validPages = array_merge($tournamentPages, $schoolPages, $legacyPages);
 
 if (!in_array($page, $validPages)) {
     $page = 'home';
@@ -127,14 +135,20 @@ $content = ob_get_clean();
                 </a>
                 <div class="nav-links">
                     <?php if ($currentInstructor): ?>
-                    <!-- Chess school area (logged-in instructor) -->
+                    <!-- Tournament area (logged-in organizer) -->
                     <a href="?page=dashboard" <?= $page === 'dashboard' ? 'class="active"' : '' ?>><?= __('nav_dashboard') ?></a>
+                    <a href="?page=tournaments" <?= in_array($page, ['tournaments', 'tournament_manage']) ? 'class="active"' : '' ?>><?= __('nav_tournaments') ?></a>
+                    <a href="?page=explore" <?= in_array($page, ['explore', 'tournament']) ? 'class="active"' : '' ?>><?= __('nav_public_tournaments') ?></a>
+                    <?php /* LEGACY (school mission) navigation - pages still live at these URLs:
+                    <a href="?page=dashboard_school" <?= $page === 'dashboard_school' ? 'class="active"' : '' ?>><?= __('nav_dashboard') ?></a>
                     <a href="?page=classes" <?= in_array($page, ['classes', 'class_detail']) ? 'class="active"' : '' ?>><?= __('nav_classes') ?></a>
                     <a href="?page=students" <?= in_array($page, ['students', 'student_detail']) ? 'class="active"' : '' ?>><?= __('nav_students') ?></a>
+                    */ ?>
                     <a href="?page=account" <?= $page === 'account' ? 'class="active"' : '' ?>><?= __('nav_account') ?></a>
                     <a href="?page=logout"><?= __('nav_logout') ?></a>
                     <?php else: ?>
                     <!-- Visitor -->
+                    <a href="?page=explore" <?= in_array($page, ['explore', 'tournament']) ? 'class="active"' : '' ?>><?= __('nav_public_tournaments') ?></a>
                     <?php /* The About page still tells the rating-system story: unlinked from the
                             main nav until it is rewritten for the school mission (still live at
                             ?page=about and still linked in the footer):

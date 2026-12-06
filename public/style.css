@@ -2168,3 +2168,116 @@ tbody tr:last-child td { border-bottom: none; }
 .container > .circuits-section .section-header {
     margin-bottom: 1.2rem;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Tornei (missione dicembre 2026) — stesso linguaggio visivo: colori pieni,
+   forme tonde, "chip" giocattolo per i turni.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.tour-muted { color: var(--text-secondary); }
+.tour-note { margin-top: 0.75rem; font-size: 0.85rem; }
+
+.tour-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+
+.tour-card { border-top: 6px solid var(--brand-blue); }
+.tour-card-running { border-top-color: var(--brand-green); }
+.tour-card-registration { border-top-color: var(--brand-orange); }
+.tour-card-finished { border-top-color: var(--brand-purple); }
+
+.tour-progress {
+    height: 10px;
+    background: var(--bg-soft);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    margin: 0.75rem 0 0.25rem;
+}
+.tour-progress-lg { flex: 1; max-width: 320px; height: 14px; margin: 0; }
+.tour-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--brand-green), var(--brand-yellow));
+    border-radius: var(--radius-pill);
+}
+
+.tour-next {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    border-left: 6px solid var(--brand-orange);
+    margin-bottom: 1.5rem;
+}
+
+.tour-round-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.tour-round-chip {
+    padding: 0.4rem 0.9rem;
+    border-radius: var(--radius-pill);
+    font-weight: 800;
+    text-decoration: none;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 2px solid var(--border);
+    box-shadow: 0 3px 0 var(--border);
+}
+.tour-round-chip.done { border-color: var(--brand-green); box-shadow: 0 3px 0 var(--brand-green-dark); }
+.tour-round-chip.pending { border-color: var(--brand-orange); box-shadow: 0 3px 0 var(--brand-orange-dark); }
+.tour-round-chip.active { background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; box-shadow: 0 3px 0 var(--brand-blue-dark); }
+
+.tour-table th.num, .tour-table td.num { text-align: right; white-space: nowrap; }
+.tour-table th.center, .tour-table td.center { text-align: center; }
+.tour-table .tour-round-col { font-size: 0.85rem; }
+.tour-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-pill);
+    background: var(--bg-soft);
+    font-weight: 900;
+}
+.tour-podium-1 .tour-rank { background: var(--brand-yellow); color: var(--brand-navy); }
+.tour-podium-2 .tour-rank { background: #D5DEE6; color: var(--brand-navy); }
+.tour-podium-3 .tour-rank { background: #F0B27A; color: var(--brand-navy); }
+.tour-points { font-size: 1.1rem; color: var(--brand-green-dark); }
+.tour-score { font-size: 1.05rem; white-space: nowrap; }
+.tour-withdrawn td { opacity: 0.55; }
+.tour-pending td { background: rgba(255, 197, 49, 0.08); }
+
+.tour-cell { font-weight: 700; white-space: nowrap; }
+.tour-cell-w::before, .tour-cell-b::before, .tour-piece {
+    content: '';
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+    margin-right: 0.3em;
+    vertical-align: middle;
+    border: 1.5px solid var(--brand-navy);
+}
+.tour-cell-w::before, .tour-piece-w { background: #fff; }
+.tour-cell-b::before, .tour-piece-b { background: var(--brand-navy); }
+
+.tour-result-select { min-width: 9rem; }
+.tour-url-input { min-width: 12rem; }
+.tour-game-link { font-size: 0.85rem; font-weight: 700; }
+.tour-actions { white-space: nowrap; }
+.tour-check { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; cursor: pointer; }
+.tour-check input { width: auto; }
+
+@media (max-width: 640px) {
+    .tour-table .tour-round-col { display: none; }
+    .tour-url-input { min-width: 8rem; }
+}

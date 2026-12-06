@@ -7,7 +7,25 @@ leggere queste email per le ipotesi di stili di circuito:
  il knockout proposto da James chesswhitstable@gmail.com
 ---
 
-# TODO — Piattaforma corsi e scuole di scacchi
+# TODO — Piattaforma tornei (missione attuale, dicembre 2026)
+
+Fatto: tornei (svizzero / girone), iscrizione giocatori (singola, elenco
+incollato, import da classe), lancio turni con scadenza, risultati e link
+partita, annulla ultimo turno, concludi/riapri, classifica con spareggi,
+pagine pubbliche (`?page=explore`, `?page=tournament&id=N`).
+
+- [ ] Esportazione TRF + motore esterno JaVaFo / bbpPairings (verificare licenza JaVaFo)
+- [ ] Risultati inseriti dai giocatori, con conferma dell'avversario
+- [ ] Email: abbinamento del turno, promemoria scadenza
+- [ ] Iscrizione online dalla pagina pubblica
+- [ ] Spareggio Buchholz con correzione FIDE per i forfait / partite non giocate
+- [ ] Riposo con valore configurabile (1 / ½ / 0)
+- [ ] Riscrivere "Chi Siamo" (`src/pages/about.php`) sulla missione tornei
+- [ ] Rinominare a livello di codice "instructor" → "organizer" (oggi solo nei testi)
+
+---
+
+# TODO — Piattaforma corsi e scuole di scacchi (LEGACY, agosto 2026)
 
 Missione attuale (vedi `DESIGN.md`): piattaforma per istruttori di scacchi
 indipendenti e scuole di scacchi. Fatto finora: registrazione istruttore,
