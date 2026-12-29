@@ -2426,3 +2426,10 @@ tbody tr:last-child td { border-bottom: none; }
 .tc-foot-label { color: var(--text-secondary); font-weight: 700; white-space: nowrap; }
 .tc-progress { flex: 1; margin: 0; max-width: 55%; }
 @media (max-width: 420px) { .tc-facts { grid-template-columns: 1fr; } }
+
+/* ── Iscrizioni: menu di link a pagine speciali ────────────────────────── */
+.tour-subnav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 1.25rem; padding: 0.9rem 1.1rem; border-radius: var(--radius); background: var(--bg-soft); }
+.tour-subnav-title { font-weight: 800; color: var(--text-secondary); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.tour-subnav a { font-weight: 700; text-decoration: none; }
+.tour-subnav a:hover { text-decoration: underline; }
+.tour-back { font-weight: 700; text-decoration: none; }

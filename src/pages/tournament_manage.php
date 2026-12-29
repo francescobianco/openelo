@@ -285,8 +285,8 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     <div class="tabs">
         <a href="<?= $base ?>&tab=players" class="tab <?= $tab === 'players' ? 'active' : '' ?>"><?= __('tour_tab_players') ?> (<?= count($activePlayers) ?>)</a>
         <?php if ($canAddPlayers): ?>
-        <a href="<?= $base ?>&tab=add" class="tab <?= $tab === 'add' ? 'active' : '' ?>">＋ <?= __('tour_player_add') ?></a>
-        <a href="<?= $base ?>&tab=bulk" class="tab <?= $tab === 'bulk' ? 'active' : '' ?>">📋 <?= __('tour_bulk_add') ?></a>
+        <?php // "Iscrizioni": the add form, plus hidden sub-pages (bulk list, ...) reached from its link menu ?>
+        <a href="<?= $base ?>&tab=add" class="tab <?= in_array($tab, ['add', 'bulk'], true) ? 'active' : '' ?>"><?= __('tour_tab_entries') ?></a>
         <?php endif; ?>
         <a href="<?= $base ?>&tab=rounds" class="tab <?= $tab === 'rounds' ? 'active' : '' ?>"><?= __('tour_tab_rounds_manage') ?></a>
         <a href="<?= $base ?>&tab=standings" class="tab <?= $tab === 'standings' ? 'active' : '' ?>"><?= __('tour_tab_standings') ?></a>
@@ -458,10 +458,17 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                 <button type="submit" class="btn btn-primary"><?= __('tour_player_add') ?></button>
             </form>
         </div>
+
+        <?php // Special entry tools: hidden pages reachable only from here (more will come) ?>
+        <nav class="tour-subnav">
+            <span class="tour-subnav-title"><?= __('tour_entries_more') ?></span>
+            <a href="<?= $base ?>&tab=bulk">📋 <?= __('tour_bulk_add') ?></a>
+        </nav>
     <?php endif; ?>
 
     <?php if ($tab === 'bulk' && $canAddPlayers): ?>
-    <!-- ── Paste a list ─────────────────────────────────────────────── -->
+    <!-- ── Paste a list (hidden page, linked from Iscrizioni) ─────────── -->
+        <p><a href="<?= $base ?>&tab=add" class="tour-back">← <?= __('tour_tab_entries') ?></a></p>
         <div class="create-section">
             <h2><?= __('tour_bulk_add') ?></h2>
             <form method="POST" action="<?= $base ?>&tab=bulk">
