@@ -1,16 +1,114 @@
 # OpenElo – Design Document
 
-> **Nota di missione (dicembre 2026).**
-> Il progetto cambia di nuovo missione: da piattaforma per corsi e scuole di
-> scacchi a **sistema di gestione e conduzione tornei**.
+> **Nota di missione (29 dicembre 2026).**
+> OpenELO diventa la piattaforma dei **tornei asincroni a partecipazione
+> dinamica**: un campionato svizzero aperto, asincrono e adattivo, con
+> classifica a risultati selettivi (discussione del 23 dicembre 2026).
 > Le missioni precedenti sono conservate integralmente:
+> [Appendice C](#appendice-c--missione-inizio-dicembre-2026-tornei-un-turno-a-settimana)
+> (tornei settimanali, svizzero e girone: ancora disponibili come sistemi),
 > [Appendice B](#appendice-b--missione-agosto-2026-scuole-di-scacchi) (scuole)
 > e [Appendice A](#appendice-a--missione-precedente-sistema-di-rating) (rating).
-> Non è stato eliminato nulla, né dai documenti né dal codice.
 
 ---
 
 ## 1. Visione (missione attuale)
+
+> **Payoff: tornei di scacchi asincroni, aperti a tutti.**
+
+Chiunque crea un account, crea un torneo, iscrive i giocatori e lancia i
+turni; classifica e abbinamenti sono pubblici. Le partite si giocano offline,
+online su una piattaforma indipendente da OpenELO, o in modo ibrido.
+
+Il formato di riferimento è il **torneo asincrono a partecipazione dinamica**
+(sistema `dynamic`, "Svizzero aperto asincrono"). Il principio: trasformare
+il numero dispari di partecipanti da problema organizzativo a occasione di
+gioco.
+
+---
+
+## 2. Regole del formato dinamico
+
+### 2.1 Struttura
+
+* **turni mensili** (giorni per turno = 30, modificabile): i giocatori
+  concordano data e ora entro il mese
+* **nessun numero di turni prefissato**: l'organizzatore conclude il torneo
+  quando vuole
+* **iscrizioni sempre aperte**: chi si iscrive gioca dal **turno successivo**
+* **indisponibilità**: un giocatore può saltare un turno senza abbandonare il
+  torneo, conservando tutti i risultati (`tournament_absences`)
+
+### 2.2 Abbinamenti
+
+* i giocatori disponibili sono ordinati come in classifica (migliori N
+  risultati); chi non ha ancora giocato si colloca per elo
+* si abbinano i **vicini**: 1°–2°, 3°–4°, … evitando le partite già giocate
+  (backtracking; ripetizioni solo se inevitabili, e comunque minimizzate)
+* **niente bye: il triangolo**. Con un numero dispari gli ultimi tre formano un
+  triangolo e il **penultimo gioca due partite**. Con 11 giocatori:
+  1–2, 3–4, 5–6, 7–8, **9–10, 10–11**. Entrambe le partite sono ufficiali.
+  Se il triangolo in fondo creerebbe una ripetizione, si risale la classifica
+  o gioca due volte un altro dei tre
+* colori: bilanciamento e alternanza come nello svizzero; chi gioca due
+  partite ha un bianco e un nero
+
+### 2.3 Classifica a risultati selettivi
+
+* la classifica somma i **migliori N risultati** (`counted_results`,
+  default 4): vittoria 1, patta ½, sconfitta 0, massimo N punti
+* chi gioca di più non può superare il massimo degli altri, ma ha più
+  occasioni: il doppio turno del penultimo è una **funzione di recupero**
+* spareggi **provvisori**: media punti per partita (la qualità), poi vittorie
+
+### 2.4 Riorganizzazione di un turno avviato
+
+Durante il mese l'organizzatore può **riabbinare** il turno in corso: le
+partite con un risultato restano, le altre vengono rifatte escludendo i
+giocatori indicati come indisponibili. Chi si è iscritto dopo il lancio non
+entra (`tournament_rounds.max_player_id`).
+
+### 2.5 Filosofia
+
+* nessun bye e nessun punto assegnato senza giocare
+* nessun obbligo di partecipazione continuativa
+* iscrizioni dinamiche
+* possibilità di recuperare risultati negativi
+* conta la qualità dei risultati più della quantità
+
+### 2.6 Da precisare
+
+* criteri di spareggio definitivi
+* regole di dettaglio sui colori
+* eventuale numero massimo di turni / durata della stagione
+* i forfait oggi contano come risultati (vittoria a tavolino = 1)
+
+---
+
+## 3. Ruoli sul torneo
+
+* **Creatore** (`tournaments.organizer_id`): può tutto.
+* **Amministratori** (`tournament_admins`): invitati dal creatore via email;
+  accettano con un account registrato con **quello stesso indirizzo** (dal
+  link dell'email o dalla dashboard). Possono gestire tutti i dati del torneo:
+  giocatori, disponibilità, turni (lanciare, annullare, riorganizzare),
+  risultati, impostazioni, conclusione/riapertura.
+  **Non possono** eliminare il torneo né nominare o rimuovere amministratori.
+* Il creatore può annullare un invito o rimuovere un amministratore in
+  qualsiasi momento (`status = revoked`, nulla viene cancellato).
+
+I risultati li inseriscono creatore e amministratori; i giocatori no (per ora).
+
+---
+
+---
+
+# Appendice C — Missione inizio dicembre 2026 (tornei, un turno a settimana)
+
+> Conservata per riferimento. Svizzero e girone all'italiana restano
+> disponibili come sistemi alternativi al formato dinamico.
+
+## 1. Visione
 
 > **Payoff: tornei di scacchi, un turno a settimana.**
 

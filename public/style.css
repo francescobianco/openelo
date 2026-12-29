@@ -2310,3 +2310,45 @@ tbody tr:last-child td { border-bottom: none; }
     .tour-table .tour-round-col { display: none; }
     .tour-url-input { min-width: 8rem; }
 }
+
+/* ── Tornei asincroni dinamici (fine dicembre 2026) ─────────────────────── */
+.tour-avail {
+    font: inherit;
+    font-weight: 800;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: var(--radius-pill);
+    border: 2px solid var(--brand-green);
+    background: rgba(127, 178, 54, 0.1);
+    color: var(--brand-green-dark);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.tour-avail.off {
+    border-color: var(--error);
+    background: rgba(224, 81, 56, 0.08);
+    color: var(--error);
+}
+.tour-absent { color: var(--error); }
+
+.tour-repair summary { cursor: pointer; list-style: none; }
+.tour-repair summary::-webkit-details-marker { display: none; }
+.tour-repair[open] summary { margin-bottom: 0.75rem; }
+.tour-absent-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+.tour-absent-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    cursor: pointer;
+}
+.tour-absent-item:has(input:checked) { border-color: var(--error); background: rgba(224, 81, 56, 0.06); }
+.tour-absent-item input { width: 1.1rem; height: 1.1rem; accent-color: var(--error); }

@@ -14,7 +14,8 @@ $organizer   = requireInstructor();
 $organizerId = (int)$organizer['id'];
 
 $stats       = getOrganizerStats($organizerId);
-$tournaments = getOrganizerTournaments($organizerId);
+$tournaments = array_merge(getOrganizerTournaments($organizerId), getAdministeredTournaments($organizerId));
+$invites     = getPendingInvitesFor($organizer);
 $flash       = getFlash();
 ?>
 
@@ -43,6 +44,20 @@ $flash       = getFlash();
             <a href="?page=tournaments&action=new" class="btn btn-primary"><?= __('tour_new') ?></a>
         </div>
     </div>
+
+    <?php foreach ($invites as $inv): ?>
+    <div class="tour-next card">
+        <div>
+            <strong>🛡 <?= sprintf(__('tadm_invite_banner'), htmlspecialchars(trim($inv['inviter_first_name'] . ' ' . $inv['inviter_last_name'])), htmlspecialchars($inv['tournament_name'])) ?></strong>
+            <div class="tour-muted"><?= __('tadm_desc') ?></div>
+        </div>
+        <form method="POST" action="?page=admin_invite">
+            <?= csrfField() ?>
+            <input type="hidden" name="token" value="<?= htmlspecialchars($inv['token']) ?>">
+            <button type="submit" class="btn btn-primary"><?= __('tadm_accept') ?></button>
+        </form>
+    </div>
+    <?php endforeach; ?>
 
     <section class="stats">
         <div class="stat-card">

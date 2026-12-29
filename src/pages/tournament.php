@@ -11,7 +11,8 @@ require_once SRC_PATH . '/tournament_view.php';
 
 $tournamentId = (int)($_GET['id'] ?? 0);
 $tournament   = $tournamentId ? getTournament($tournamentId) : null;
-$isOwner      = $tournament && currentInstructorId() === (int)$tournament['organizer_id'];
+// Owner or administrator: can see private tournaments and gets the "Manage" button
+$isOwner      = $tournament && tournamentRole($tournament, currentInstructorId()) !== null;
 
 if (!$tournament || (!(int)$tournament['is_public'] && !$isOwner)) {
     http_response_code(404);
@@ -73,12 +74,16 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
     <?php if ($last && $tournament['status'] === 'running'): ?>
     <div class="tour-next card">
         <div>
-            <strong><?= __('tour_round') ?> <?= (int)$last['number'] ?> <?= __('tour_round_of') ?> <?= $total ?></strong>
+            <strong><?= __('tour_round') ?> <?= (int)$last['number'] ?><?= $total ? ' ' . __('tour_round_of') . ' ' . $total : ' · ' . __('tour_open_ended') ?></strong>
             <div class="tour-muted"><?= __('tour_play_by') ?> <strong><?= tournamentDate($last['deadline']) ?></strong></div>
         </div>
+        <?php if ($total): ?>
         <div class="tour-progress tour-progress-lg">
-            <div class="tour-progress-bar" style="width: <?= $total ? min(100, (int)round($last['number'] / $total * 100)) : 0 ?>%"></div>
+            <div class="tour-progress-bar" style="width: <?= min(100, (int)round($last['number'] / $total * 100)) ?>%"></div>
         </div>
+        <?php elseif ($tournament['system'] === 'dynamic'): ?>
+        <div class="tour-muted"><?= sprintf(__('tour_best_n_title'), (int)$tournament['counted_results']) ?> · <?= __('tour_entries_open') ?></div>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 
@@ -96,7 +101,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
         <?php if (empty($rounds)): ?>
         <p class="empty-state"><?= __('tour_standings_none') ?></p>
         <?php else: ?>
-        <?= standingsTable(computeStandings($tournamentId, $tournament['system']), $tournament, $rounds, playerRoundGrid($tournamentId)) ?>
+        <?= standingsTable(computeStandings($tournamentId, $tournament['system']), $tournament, $rounds, playerRoundGrid($tournamentId), getAllAbsences($tournamentId)) ?>
         <?php endif; ?>
     <?php endif; ?>
 
@@ -149,6 +154,14 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                 </tbody>
             </table>
         </div>
+        <?php
+            $absentHere = getRoundAbsences($tournamentId, (int)$round['number']);
+            $absentNames = [];
+            foreach ($players as $p) if (isset($absentHere[(int)$p['id']])) $absentNames[] = playerName($p);
+        ?>
+        <?php if ($absentNames): ?>
+        <p class="tour-muted tour-note"><?= __('tour_absent_this_round') ?>: <?= htmlspecialchars(implode(', ', $absentNames)) ?></p>
+        <?php endif; ?>
         <?php endif; ?>
     <?php endif; ?>
 

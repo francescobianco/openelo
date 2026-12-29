@@ -6,19 +6,25 @@
  *   players    register / edit / withdraw players, paste a list, import a school class
  *   rounds     launch rounds, record results and game links, cancel last round, finish
  *   standings  live standings with tie-breaks
- *   settings   edit the tournament, delete it
+ *   settings   edit the tournament, delete it (delete: owner only)
+ *   admins     administrators: the owner invites / removes them, admins see the list
+ *
+ * Access: the owner and the active administrators of the tournament.
+ * Administrators can do everything except deleting the tournament and
+ * managing the administrators.
  */
 
 require_once SRC_PATH . '/auth.php';
 require_once SRC_PATH . '/tournament_view.php';
 require_once SRC_PATH . '/school.php';
+require_once SRC_PATH . '/mail.php';
 require_once SRC_PATH . '/utils.php';
 
 $organizer   = requireInstructor();
 $organizerId = (int)$organizer['id'];
 
 $tournamentId = (int)($_GET['id'] ?? ($_POST['tournament_id'] ?? 0));
-$tournament   = $tournamentId ? getOwnedTournament($tournamentId, $organizerId) : null;
+$tournament   = $tournamentId ? getManagedTournament($tournamentId, $organizerId) : null;
 
 if (!$tournament) {
     setFlash('error', __('error_not_found'));
@@ -27,7 +33,8 @@ if (!$tournament) {
 }
 
 $base = '?page=tournament_manage&id=' . $tournamentId;
-$tabs = ['players', 'rounds', 'standings', 'settings'];
+$tabs = ['players', 'rounds', 'standings', 'settings', 'admins'];
+$isOwner = $tournament['role'] === 'owner';
 $tab  = $_GET['tab'] ?? ($tournament['status'] === 'registration' ? 'players' : 'rounds');
 if (!in_array($tab, $tabs, true)) $tab = 'players';
 
@@ -104,7 +111,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 setFlash('success', __('tour_player_reinstated'));
                 redirectTo($base . '&tab=players');
 
+            case 'toggle_absence':
+                // Availability for the next round to be launched
+                if (!tournamentAllowsAbsences($tournament)) {
+                    throw new Exception(__('tour_error_repair_not_allowed'));
+                }
+                $last = getLastRound($tournamentId);
+                $next = $last ? (int)$last['number'] + 1 : 1;
+                setPlayerAbsence($tournamentId, (int)($_POST['player_id'] ?? 0), $next, !empty($_POST['absent']));
+                setFlash('success', !empty($_POST['absent']) ? sprintf(__('tour_absence_set'), $next) : sprintf(__('tour_absence_cleared'), $next));
+                redirectTo($base . '&tab=players');
+
             // ── Rounds ─────────────────────────────────────────────────
+            case 'repair_round':
+                $created = repairCurrentRound($tournament, array_map('intval', (array)($_POST['absent'] ?? [])));
+                setFlash('success', sprintf(__('tour_repaired'), $created));
+                redirectTo($base . '&tab=rounds');
+
             case 'launch_round':
                 $number = launchNextRound($tournament);
                 setFlash('success', sprintf(__('tour_round_launched'), $number));
@@ -149,19 +172,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $db->prepare("
                     UPDATE tournaments SET name = ?, description = ?, location = ?, mode = ?, online_platform = ?,
                         system = ?, rounds_planned = ?, round_days = ?, time_control = ?, start_date = ?, is_public = ?,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ? AND organizer_id = ?
+                        counted_results = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
                 ");
                 $stmt->execute([
                     $form['name'], $form['description'] ?: null, $form['location'] ?: null, $form['mode'],
                     $form['online_platform'] ?: null, $form['system'], (int)$form['rounds_planned'],
                     (int)$form['round_days'], $form['time_control'] ?: null, $form['start_date'] ?: null,
-                    (int)$form['is_public'], $tournamentId, $organizerId,
+                    (int)$form['is_public'], (int)$form['counted_results'], $tournamentId,
                 ]);
                 setFlash('success', __('tour_updated'));
                 redirectTo($base . '&tab=settings');
 
+            // ── Administrators (owner only) ────────────────────────────
+            case 'invite_admin':
+                $email = trim((string)($_POST['email'] ?? ''));
+                $token = inviteTournamentAdmin($tournament, $organizerId, $email);
+                sendTournamentAdminInvite($email, $tournament['name'], instructorName($organizer), $token);
+                setFlash('success', sprintf(__('tadm_invited'), $email));
+                redirectTo($base . '&tab=admins');
+
+            case 'revoke_admin':
+                revokeTournamentAdmin($tournament, (int)($_POST['admin_id'] ?? 0));
+                setFlash('success', __('tadm_revoked'));
+                redirectTo($base . '&tab=admins');
+
             case 'delete_tournament':
+                if (!$isOwner) {
+                    throw new Exception(__('tadm_error_owner_only'));
+                }
                 // Soft delete: nothing is ever really removed
                 $stmt = $db->prepare("UPDATE tournaments SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND organizer_id = ?");
                 $stmt->execute([$tournamentId, $organizerId]);
@@ -170,7 +209,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } catch (Exception $e) {
         $error = $e->getMessage();
-        $tournament = getOwnedTournament($tournamentId, $organizerId);
+        $tournament = getManagedTournament($tournamentId, $organizerId);
     }
 }
 
@@ -181,11 +220,17 @@ $lastRound     = $rounds ? end($rounds) : null;
 $totalRounds   = tournamentTotalRounds($tournament, $tournament['status'] === 'registration'
                     ? count($activePlayers)
                     : count(array_filter($players, fn($p) => $p['seed'] !== null)));
-$canLaunch     = $tournament['status'] !== 'finished'
-                    && count($activePlayers) >= 2
-                    && (!$lastRound || (int)$lastRound['pending_count'] === 0)
-                    && (!$lastRound || (int)$lastRound['number'] < $totalRounds);
 $nextNumber    = $lastRound ? (int)$lastRound['number'] + 1 : 1;
+$openEnded     = $totalRounds === 0 && $tournament['system'] === 'dynamic';
+$allowsAbsence = tournamentAllowsAbsences($tournament);
+$nextAbsent    = $allowsAbsence ? getRoundAbsences($tournamentId, $nextNumber) : [];
+$availableNext = array_filter($activePlayers, fn($p) => !isset($nextAbsent[(int)$p['id']]));
+$roundsLeft    = $openEnded || !$lastRound || (int)$lastRound['number'] < $totalRounds;
+$canLaunch     = $tournament['status'] !== 'finished'
+                    && count($availableNext) >= 2
+                    && (!$lastRound || (int)$lastRound['pending_count'] === 0)
+                    && $roundsLeft;
+$allAbsences   = getAllAbsences($tournamentId);
 $canAddPlayers = $tournament['status'] !== 'finished'
                     && !($tournament['system'] === 'round_robin' && $tournament['status'] === 'running');
 
@@ -210,13 +255,18 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
 
     <div class="page-header">
         <div>
-            <h1><?= htmlspecialchars($tournament['name']) ?> <?= tournamentStatusBadge($tournament['status']) ?></h1>
+            <h1><?= htmlspecialchars($tournament['name']) ?> <?= tournamentStatusBadge($tournament['status']) ?>
+                <?php if (!$isOwner): ?><span class="badge badge-pending"><?= __('tadm_role_admin') ?></span><?php endif; ?>
+            </h1>
             <div class="circuit-meta" style="margin-top: 0.5rem;">
                 <span><?= htmlspecialchars($systems[$tournament['system']] ?? '') ?></span>
                 <span><?= htmlspecialchars($modes[$tournament['mode']] ?? '') ?><?= $tournament['online_platform'] ? ' · ' . htmlspecialchars($tournament['online_platform']) : '' ?></span>
                 <span><?= count($activePlayers) ?> <?= __('tour_tab_players') ?></span>
                 <?php if ($totalRounds > 0): ?>
                 <span><?= __('tour_round') ?> <?= $lastRound ? (int)$lastRound['number'] : 0 ?> <?= __('tour_round_of') ?> <?= $totalRounds ?></span>
+                <?php elseif ($openEnded): ?>
+                <span><?= __('tour_round') ?> <?= $lastRound ? (int)$lastRound['number'] : 0 ?> · <?= __('tour_open_ended') ?></span>
+                <span><?= sprintf(__('tour_best_n_title'), (int)$tournament['counted_results']) ?></span>
                 <?php endif; ?>
             </div>
         </div>
@@ -231,15 +281,19 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
         <a href="<?= $base ?>&tab=rounds" class="tab <?= $tab === 'rounds' ? 'active' : '' ?>"><?= __('tour_tab_rounds') ?></a>
         <a href="<?= $base ?>&tab=standings" class="tab <?= $tab === 'standings' ? 'active' : '' ?>"><?= __('tour_tab_standings') ?></a>
         <a href="<?= $base ?>&tab=settings" class="tab <?= $tab === 'settings' ? 'active' : '' ?>"><?= __('tour_tab_settings') ?></a>
+        <a href="<?= $base ?>&tab=admins" class="tab <?= $tab === 'admins' ? 'active' : '' ?>"><?= __('tadm_tab') ?></a>
     </div>
 
     <?php // ── Next-step banner: the one action that moves the tournament forward ── ?>
-    <?php if ($tab !== 'settings' && $tournament['status'] !== 'finished'): ?>
+    <?php if (!in_array($tab, ['settings', 'admins'], true) && $tournament['status'] !== 'finished'): ?>
     <div class="tour-next card">
         <?php if ($canLaunch): ?>
             <div>
                 <strong><?= sprintf(__('tour_launch_round'), $nextNumber) ?></strong>
-                <div class="tour-muted"><?= __('tour_round_days') ?>: <?= (int)$tournament['round_days'] ?> · <?= __('tour_round_deadline') ?> <?= tournamentDate(date('Y-m-d', strtotime('+' . (int)$tournament['round_days'] . ' days'))) ?></div>
+                <div class="tour-muted"><?= count($availableNext) ?> <?= __('tour_available') ?><?= count($nextAbsent) ? ' · ' . count($nextAbsent) . ' ' . __('tour_absent_plural') : '' ?> · <?= __('tour_round_deadline') ?> <?= tournamentDate(date('Y-m-d', strtotime('+' . (int)$tournament['round_days'] . ' days'))) ?></div>
+                <?php if ($tournament['system'] === 'dynamic' && count($availableNext) % 2 === 1): ?>
+                <div class="tour-muted">△ <?= __('tour_triangle_notice') ?></div>
+                <?php endif; ?>
             </div>
             <form method="POST" action="<?= $base ?>" onsubmit="return confirm('<?= htmlspecialchars(__('tour_confirm_launch'), ENT_QUOTES) ?>');">
                 <?= csrfField() ?>
@@ -254,7 +308,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             <?php if ($tab !== 'rounds'): ?>
             <a href="<?= $base ?>&tab=rounds" class="btn btn-primary"><?= __('tour_save_results') ?></a>
             <?php endif; ?>
-        <?php elseif ($lastRound && (int)$lastRound['number'] >= $totalRounds): ?>
+        <?php elseif ($lastRound && !$openEnded && (int)$lastRound['number'] >= $totalRounds): ?>
             <div><strong><?= __('tour_all_rounds_done') ?></strong></div>
             <form method="POST" action="<?= $base ?>">
                 <?= csrfField() ?>
@@ -306,6 +360,9 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                     <th class="num"><?= __('tour_player_rating') ?></th>
                     <th><?= __('tour_player_club') ?></th>
                     <th><?= __('tour_player_handle') ?></th>
+                    <?php if ($allowsAbsence && $tournament['status'] !== 'finished'): ?>
+                    <th><?= sprintf(__('tour_available_round'), $nextNumber) ?></th>
+                    <?php endif; ?>
                     <th><?= __('common_actions') ?></th>
                 </tr>
             </thead>
@@ -321,6 +378,22 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                     <td class="num"><?= $p['rating'] ? (int)$p['rating'] : '' ?></td>
                     <td><?= htmlspecialchars((string)$p['club']) ?></td>
                     <td><?= $p['online_handle'] ? '@' . htmlspecialchars($p['online_handle']) : '' ?></td>
+                    <?php if ($allowsAbsence && $tournament['status'] !== 'finished'): ?>
+                    <td>
+                        <?php if ($p['status'] === 'active'):
+                            $isAbsent = isset($nextAbsent[(int)$p['id']]); ?>
+                        <form method="POST" action="<?= $base ?>&tab=players" style="display:inline;">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="toggle_absence">
+                            <input type="hidden" name="player_id" value="<?= (int)$p['id'] ?>">
+                            <input type="hidden" name="absent" value="<?= $isAbsent ? '' : '1' ?>">
+                            <button type="submit" class="tour-avail <?= $isAbsent ? 'off' : 'on' ?>" title="<?= __('tour_toggle_availability') ?>">
+                                <?= $isAbsent ? '✕ ' . __('tour_absent') : '✓ ' . __('tour_available_one') ?>
+                            </button>
+                        </form>
+                        <?php endif; ?>
+                    </td>
+                    <?php endif; ?>
                     <td class="tour-actions">
                         <a href="<?= $base ?>&tab=players&edit_player=<?= (int)$p['id'] ?>" class="btn btn-secondary btn-sm"><?= __('common_edit') ?></a>
                         <form method="POST" action="<?= $base ?>&tab=players" style="display:inline;">
@@ -500,12 +573,34 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     <?php endif; ?>
     <?php endif; ?>
 
+    <?php if ($tab === 'rounds' && $lastRound && $lastRound['status'] === 'open' && $allowsAbsence && $tournament['status'] === 'running'):
+        $curAbsent = getRoundAbsences($tournamentId, (int)$lastRound['number']); ?>
+    <!-- ── Re-pair the round in progress ────────────────────────────── -->
+    <details class="create-section tour-repair">
+        <summary><strong>⟲ <?= sprintf(__('tour_repair_title'), (int)$lastRound['number']) ?></strong></summary>
+        <p class="tour-muted"><?= __('tour_repair_desc') ?></p>
+        <form method="POST" action="<?= $base ?>&tab=rounds" onsubmit="return confirm('<?= htmlspecialchars(__('tour_repair_confirm'), ENT_QUOTES) ?>');">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="repair_round">
+            <div class="tour-absent-grid">
+                <?php foreach ($activePlayers as $p): ?>
+                <label class="tour-absent-item">
+                    <input type="checkbox" name="absent[]" value="<?= (int)$p['id'] ?>" <?= isset($curAbsent[(int)$p['id']]) ? 'checked' : '' ?>>
+                    <?= htmlspecialchars(playerName($p)) ?>
+                </label>
+                <?php endforeach; ?>
+            </div>
+            <button type="submit" class="btn btn-secondary"><?= __('tour_repair_submit') ?></button>
+        </form>
+    </details>
+    <?php endif; ?>
+
     <?php if ($tab === 'standings'): ?>
     <!-- ── Standings ────────────────────────────────────────────────── -->
     <?php if (empty($rounds)): ?>
     <p class="empty-state"><?= __('tour_standings_none') ?></p>
     <?php else: ?>
-    <?= standingsTable(computeStandings($tournamentId, $tournament['system']), $tournament, $rounds, playerRoundGrid($tournamentId)) ?>
+    <?= standingsTable(computeStandings($tournamentId, $tournament['system']), $tournament, $rounds, playerRoundGrid($tournamentId), $allAbsences) ?>
     <?php endif; ?>
     <?php endif; ?>
 
@@ -524,6 +619,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             <button type="submit" class="btn btn-primary"><?= __('common_save') ?></button>
         </form>
 
+        <?php if ($isOwner): ?>
         <div class="danger-zone">
             <form method="POST" action="<?= $base ?>" style="display:inline;" onsubmit="return confirm('<?= htmlspecialchars(__('common_confirm_delete'), ENT_QUOTES) ?>');">
                 <?= csrfField() ?>
@@ -531,6 +627,78 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                 <button type="submit" class="btn btn-danger btn-sm"><?= __('common_delete') ?></button>
             </form>
         </div>
+        <?php endif; ?>
     </div>
+    <?php endif; ?>
+
+    <?php if ($tab === 'admins'):
+        $admins = getTournamentAdmins($tournamentId);
+        $owner  = getTournament($tournamentId); ?>
+    <!-- ── Administrators ───────────────────────────────────────────── -->
+    <div class="card">
+        <h2><?= __('tadm_tab') ?></h2>
+        <p class="tour-muted"><?= __('tadm_desc') ?></p>
+        <div class="table-container">
+            <table class="tour-table">
+                <thead>
+                    <tr>
+                        <th><?= __('tour_player') ?></th>
+                        <th><?= __('tour_player_email') ?></th>
+                        <th><?= __('tadm_role') ?></th>
+                        <?php if ($isOwner): ?><th><?= __('common_actions') ?></th><?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong><?= htmlspecialchars(trim($owner['organizer_first_name'] . ' ' . $owner['organizer_last_name'])) ?></strong></td>
+                        <td></td>
+                        <td><span class="badge badge-success"><?= __('tadm_role_owner') ?></span></td>
+                        <?php if ($isOwner): ?><td></td><?php endif; ?>
+                    </tr>
+                    <?php foreach ($admins as $a): ?>
+                    <tr>
+                        <td><?= $a['first_name'] ? '<strong>' . htmlspecialchars(trim($a['first_name'] . ' ' . $a['last_name'])) . '</strong>' : '<span class="tour-muted">—</span>' ?></td>
+                        <td><?= htmlspecialchars($a['email']) ?></td>
+                        <td>
+                            <?php if ($a['status'] === 'active'): ?>
+                            <span class="badge badge-pending"><?= __('tadm_role_admin') ?></span>
+                            <?php else: ?>
+                            <span class="badge badge-warning"><?= __('tadm_status_pending') ?></span>
+                            <?php endif; ?>
+                        </td>
+                        <?php if ($isOwner): ?>
+                        <td>
+                            <form method="POST" action="<?= $base ?>&tab=admins" style="display:inline;" onsubmit="return confirm('<?= htmlspecialchars(__('tadm_revoke_confirm'), ENT_QUOTES) ?>');">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="revoke_admin">
+                                <input type="hidden" name="admin_id" value="<?= (int)$a['id'] ?>">
+                                <button type="submit" class="btn btn-secondary btn-sm"><?= $a['status'] === 'active' ? __('tadm_revoke') : __('tadm_cancel_invite') ?></button>
+                            </form>
+                        </td>
+                        <?php endif; ?>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <?php if ($isOwner): ?>
+    <div class="create-section">
+        <h2><?= __('tadm_invite') ?></h2>
+        <form method="POST" action="<?= $base ?>&tab=admins">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="invite_admin">
+            <div class="form-group">
+                <label for="admin_email"><?= __('tour_player_email') ?> *</label>
+                <input type="email" id="admin_email" name="email" required placeholder="nome@esempio.it">
+                <small class="tour-muted"><?= __('tadm_invite_hint') ?></small>
+            </div>
+            <button type="submit" class="btn btn-primary"><?= __('tadm_invite_submit') ?></button>
+        </form>
+    </div>
+    <?php else: ?>
+    <p class="tour-muted"><?= __('tadm_admin_note') ?></p>
+    <?php endif; ?>
     <?php endif; ?>
 </div>

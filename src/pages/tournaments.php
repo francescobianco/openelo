@@ -26,8 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
         $db = Database::get();
         $stmt = $db->prepare("
             INSERT INTO tournaments (organizer_id, name, description, location, mode, online_platform, system,
-                rounds_planned, round_days, time_control, start_date, status, is_public, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registration', ?, CURRENT_TIMESTAMP)
+                rounds_planned, round_days, time_control, start_date, status, is_public, counted_results, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registration', ?, ?, CURRENT_TIMESTAMP)
         ");
         $stmt->execute([
             $organizerId,
@@ -42,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
             $form['time_control'] ?: null,
             $form['start_date'] ?: null,
             (int)$form['is_public'],
+            (int)$form['counted_results'],
         ]);
         $tournamentId = (int)$db->lastInsertId();
 
@@ -57,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
     }
 }
 
-$tournaments = getOrganizerTournaments($organizerId);
+$tournaments = array_merge(getOrganizerTournaments($organizerId), getAdministeredTournaments($organizerId));
 $flash       = getFlash();
 ?>
 

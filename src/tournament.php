@@ -17,11 +17,13 @@
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/tournament_admins.php';
 
 // ── Vocabularies ─────────────────────────────────────────────────────────────
 
 function tournamentSystems(): array {
     return [
+        'dynamic'     => __('tour_system_dynamic'),
         'swiss'       => __('tour_system_swiss'),
         'round_robin' => __('tour_system_round_robin'),
     ];
@@ -188,7 +190,66 @@ function tournamentTotalRounds(array $tournament, ?int $playerCount = null): int
         if ($playerCount < 2) return 0;
         return $playerCount % 2 === 0 ? $playerCount - 1 : $playerCount;
     }
+    if (($tournament['system'] ?? '') === 'dynamic') {
+        return 0; // open-ended: the organizer finishes the tournament when they want
+    }
     return max(1, (int)$tournament['rounds_planned']);
+}
+
+/**
+ * Does the system support "sitting out" a round (absences)?
+ * A round robin has a fixed schedule, so it does not.
+ */
+function tournamentAllowsAbsences(array $tournament): bool {
+    return $tournament['system'] !== 'round_robin';
+}
+
+// ── Absences (a player sits out one round without leaving) ──────────────────
+
+/**
+ * Player ids absent from a given round.
+ * @return array<int, true>
+ */
+function getRoundAbsences(int $tournamentId, int $roundNumber): array {
+    $db = Database::get();
+    $stmt = $db->prepare("SELECT player_id FROM tournament_absences WHERE tournament_id = ? AND round_number = ?");
+    $stmt->execute([$tournamentId, $roundNumber]);
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) $out[(int)$id] = true;
+    return $out;
+}
+
+/**
+ * All absences of a tournament: [playerId][roundNumber] = true
+ */
+function getAllAbsences(int $tournamentId): array {
+    $db = Database::get();
+    $stmt = $db->prepare("SELECT player_id, round_number FROM tournament_absences WHERE tournament_id = ?");
+    $stmt->execute([$tournamentId]);
+    $out = [];
+    foreach ($stmt->fetchAll() as $row) $out[(int)$row['player_id']][(int)$row['round_number']] = true;
+    return $out;
+}
+
+function setPlayerAbsence(int $tournamentId, int $playerId, int $roundNumber, bool $absent): void {
+    $db = Database::get();
+    $db->prepare("DELETE FROM tournament_absences WHERE tournament_id = ? AND player_id = ? AND round_number = ?")
+       ->execute([$tournamentId, $playerId, $roundNumber]);
+    if ($absent) {
+        $db->prepare("INSERT INTO tournament_absences (tournament_id, player_id, round_number, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)")
+           ->execute([$tournamentId, $playerId, $roundNumber]);
+    }
+}
+
+/**
+ * Active players available for a round (not absent).
+ */
+function getAvailablePlayers(int $tournamentId, int $roundNumber): array {
+    $absent = getRoundAbsences($tournamentId, $roundNumber);
+    return array_values(array_filter(
+        getTournamentPlayers($tournamentId, false),
+        fn($p) => !isset($absent[(int)$p['id']])
+    ));
 }
 
 // ── Players ──────────────────────────────────────────────────────────────────
@@ -396,12 +457,14 @@ function launchNextRound(array $tournament): int {
         throw new Exception(__('tour_error_round_incomplete'));
     }
 
-    $players = getTournamentPlayers($tournamentId, false);
+    $nextNumber = $last ? (int)$last['number'] + 1 : 1;
+
+    $players = tournamentAllowsAbsences($tournament)
+        ? getAvailablePlayers($tournamentId, $nextNumber)
+        : getTournamentPlayers($tournamentId, false);
     if (count($players) < 2) {
         throw new Exception(__('tour_error_few_players'));
     }
-
-    $nextNumber = $last ? (int)$last['number'] + 1 : 1;
 
     $db = Database::get();
     $db->beginTransaction();
@@ -409,7 +472,9 @@ function launchNextRound(array $tournament): int {
         // Seeds are frozen when the first round is launched (rating, then entry order)
         if ($nextNumber === 1) {
             assignSeeds($tournamentId);
-            $players = getTournamentPlayers($tournamentId, false);
+            $players = tournamentAllowsAbsences($tournament)
+                ? getAvailablePlayers($tournamentId, $nextNumber)
+                : getTournamentPlayers($tournamentId, false);
         }
 
         if ($tournament['system'] === 'round_robin') {
@@ -420,6 +485,8 @@ function launchNextRound(array $tournament): int {
                 throw new Exception(__('tour_error_no_more_rounds'));
             }
             $pairs = pairRoundRobin($seeded, $nextNumber);
+        } elseif ($tournament['system'] === 'dynamic') {
+            $pairs = pairDynamic($tournamentId, $players, $nextNumber);
         } else {
             $total = tournamentTotalRounds($tournament);
             if ($nextNumber > $total) {
@@ -438,8 +505,12 @@ function launchNextRound(array $tournament): int {
         $startsOn = date('Y-m-d');
         $deadline = date('Y-m-d', strtotime("+{$days} days"));
 
-        $stmt = $db->prepare("INSERT INTO tournament_rounds (tournament_id, number, status, starts_on, deadline, created_at) VALUES (?, ?, 'open', ?, ?, CURRENT_TIMESTAMP)");
-        $stmt->execute([$tournamentId, $nextNumber, $startsOn, $deadline]);
+        $stmt = $db->prepare("SELECT MAX(id) FROM tournament_players WHERE tournament_id = ?");
+        $stmt->execute([$tournamentId]);
+        $maxPlayerId = (int)$stmt->fetchColumn();
+
+        $stmt = $db->prepare("INSERT INTO tournament_rounds (tournament_id, number, status, starts_on, deadline, max_player_id, created_at) VALUES (?, ?, 'open', ?, ?, ?, CURRENT_TIMESTAMP)");
+        $stmt->execute([$tournamentId, $nextNumber, $startsOn, $deadline, $maxPlayerId]);
         $roundId = (int)$db->lastInsertId();
 
         $insert = $db->prepare("
@@ -756,6 +827,208 @@ function swissHistory(int $tournamentId): array {
     return $history;
 }
 
+/**
+ * Re-pair the round in progress, keeping every game that already has a
+ * result. Useful when someone becomes unavailable mid-month.
+ *
+ * $absentIds: players to leave out of this round (stored as absences).
+ * Players registered after the round was launched are not pulled in: new
+ * entries start from the next round.
+ */
+function repairCurrentRound(array $tournament, array $absentIds): int {
+    $tournamentId = (int)$tournament['id'];
+    if ($tournament['status'] !== 'running' || !tournamentAllowsAbsences($tournament)) {
+        throw new Exception(__('tour_error_repair_not_allowed'));
+    }
+    $round = getLastRound($tournamentId);
+    if (!$round || $round['status'] !== 'open') {
+        throw new Exception(__('tour_error_no_rounds'));
+    }
+    $roundId = (int)$round['id'];
+    $number  = (int)$round['number'];
+
+    $db = Database::get();
+    $db->beginTransaction();
+    try {
+        // Absences of this round = exactly the ones ticked
+        $db->prepare("DELETE FROM tournament_absences WHERE tournament_id = ? AND round_number = ?")->execute([$tournamentId, $number]);
+        foreach (array_unique(array_map('intval', $absentIds)) as $pid) {
+            setPlayerAbsence($tournamentId, $pid, $number, true);
+        }
+
+        // Drop the games not played yet
+        $db->prepare("DELETE FROM tournament_pairings WHERE round_id = ? AND result IS NULL")->execute([$roundId]);
+
+        // Who already has a game recorded in this round keeps it and is not re-paired
+        $busy = [];
+        $maxBoard = 0;
+        foreach (getRoundPairings($roundId) as $g) {
+            $busy[(int)$g['white_player_id']] = true;
+            if ($g['black_player_id'] !== null) $busy[(int)$g['black_player_id']] = true;
+            $maxBoard = max($maxBoard, (int)$g['board']);
+        }
+
+        // Registered after the launch? They start from the next round
+        $maxPlayerId = $round['max_player_id'] !== null ? (int)$round['max_player_id'] : null;
+        $launchedAt  = strtotime($round['created_at']);
+        $players = array_values(array_filter(
+            getAvailablePlayers($tournamentId, $number),
+            fn($p) => !isset($busy[(int)$p['id']]) && ($maxPlayerId !== null
+                ? (int)$p['id'] <= $maxPlayerId
+                : strtotime($p['created_at']) <= $launchedAt)
+        ));
+
+        $pairs = [];
+        if (count($players) >= 2) {
+            $pairs = $tournament['system'] === 'dynamic'
+                ? pairDynamic($tournamentId, $players, $number)
+                : pairSwiss($tournamentId, $players, $number);
+        }
+
+        $insert = $db->prepare("
+            INSERT INTO tournament_pairings (tournament_id, round_id, board, white_player_id, black_player_id, result, result_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        $board = $maxBoard + 1;
+        foreach ($pairs as $pair) {
+            [$white, $black, $autoResult] = $pair + [null, null, null];
+            $insert->execute([$tournamentId, $roundId, $board++, $white, $black, $autoResult,
+                $autoResult !== null ? date('Y-m-d H:i:s') : null]);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
+    return count($pairs);
+}
+
+// ── Pairing: asynchronous dynamic tournament ("svizzero aperto") ────────────
+
+/**
+ * Pairing of the dynamic system.
+ *  1. available players are ranked as in the standings (best N results);
+ *     newcomers without games sit by rating;
+ *  2. neighbours meet: 1st-2nd, 3rd-4th, ... skipping rematches
+ *     (backtracking, rematches only if unavoidable);
+ *  3. no byes: with an odd number the last three form a "triangle", the
+ *     middle one (the second-last) plays two games: 9th-10th and 10th-11th.
+ *     If that would mean a rematch, the triangle moves up the ranking or
+ *     another of the three plays twice;
+ *  4. colours: balance + alternation, as in the Swiss; the player with two
+ *     games gets one white and one black.
+ *
+ * @return array<int, array{0:int,1:?int,2:?string}>
+ */
+function pairDynamic(int $tournamentId, array $players, int $roundNumber): array {
+    $available = [];
+    foreach ($players as $p) $available[(int)$p['id']] = true;
+
+    $ranked = [];
+    foreach (computeStandings($tournamentId, 'dynamic') as $row) {
+        if (isset($available[(int)$row['id']])) {
+            $ranked[] = ['id' => (int)$row['id'], 'points' => (float)$row['best']];
+        }
+    }
+    if (count($ranked) < 2) return [];
+
+    $history = swissHistory($tournamentId);
+    $n = count($ranked);
+    $met = fn($a, $b) => isset($history[$a['id']]['opponents'][$b['id']]);
+
+    foreach ([false, true] as $allowRematch) {
+        if ($n % 2 === 0) {
+            $budget = 200000;
+            $pairs = adjacentPairPool($ranked, $history, $allowRematch, $budget);
+            if ($pairs !== null) {
+                return dynamicColours($pairs, null, $history, $roundNumber);
+            }
+            continue;
+        }
+
+        // Odd: look for a triangle (i < d < j, d plays twice). Candidates are
+        // tried from the bottom of the ranking upwards: first the last three
+        // (the second-last plays twice), then triples further up.
+        $triples = [];
+        for ($i = 0; $i < $n; $i++) {
+            for ($d = $i + 1; $d < $n; $d++) {
+                for ($j = $d + 1; $j < $n; $j++) {
+                    // distance from the ideal "last three", then prefer d = middle
+                    $triples[] = [(3 * $n - 6) - ($i + $d + $j), $j - $i, $i, $d, $j];
+                }
+            }
+        }
+        sort($triples);
+        $tried = 0;
+        foreach ($triples as [, , $i, $d, $j]) {
+            if (++$tried > 400) break;
+            // A triple is also valid with a different player playing twice
+            foreach ([[$i, $d, $j], [$d, $i, $j], [$i, $j, $d]] as [$u, $dd, $l]) {
+                $upper = $ranked[$u]; $double = $ranked[$dd]; $lower = $ranked[$l];
+                if (!$allowRematch && ($met($double, $upper) || $met($double, $lower))) continue;
+                $rest = [];
+                foreach ($ranked as $k => $r) if ($k !== $i && $k !== $d && $k !== $j) $rest[] = $r;
+                $budget = 20000;
+                $pairs = adjacentPairPool($rest, $history, $allowRematch, $budget);
+                if ($pairs !== null) {
+                    return dynamicColours($pairs, [$upper, $double, $lower], $history, $roundNumber);
+                }
+            }
+        }
+    }
+    throw new Exception(__('tour_error_pairing_failed'));
+}
+
+/**
+ * Neighbour pairing of an ordered pool: the top player meets the closest
+ * player below them they have not met yet. null if impossible.
+ */
+function adjacentPairPool(array $pool, array $history, bool $allowRematch, int &$budget): ?array {
+    if (empty($pool)) return [];
+    if (--$budget <= 0) return null;
+    $top  = $pool[0];
+    $rest = array_slice($pool, 1);
+    // Nearest opponent first; when rematches are allowed, new opponents still
+    // come before old ones, so rematches stay as few as possible
+    $order = array_keys($rest);
+    if ($allowRematch) {
+        usort($order, fn($x, $y) => [isset($history[$top['id']]['opponents'][$rest[$x]['id']]), $x]
+                                 <=> [isset($history[$top['id']]['opponents'][$rest[$y]['id']]), $y]);
+    }
+    foreach ($order as $idx) {
+        $opp = $rest[$idx];
+        if (!$allowRematch && isset($history[$top['id']]['opponents'][$opp['id']])) continue;
+        $remaining = $rest;
+        array_splice($remaining, $idx, 1);
+        $sub = adjacentPairPool($remaining, $history, $allowRematch, $budget);
+        if ($sub !== null) {
+            array_unshift($sub, [$top, $opp]);
+            return $sub;
+        }
+        if ($budget <= 0) return null;
+    }
+    return null;
+}
+
+/**
+ * Colours for neighbour pairs, plus the triangle [upper, double, lower]
+ * (the player with two games gets one white and one black).
+ */
+function dynamicColours(array $pairs, ?array $triangle, array $history, int $roundNumber): array {
+    $out = [];
+    foreach ($pairs as [$a, $b]) {
+        $out[] = swissColours($a, $b, $history, $roundNumber, count($out));
+    }
+    if ($triangle !== null) {
+        [$upper, $double, $lower] = $triangle;
+        $first = swissColours($upper, $double, $history, $roundNumber, count($out));
+        $out[] = $first;
+        $doubleWasWhite = $first[0] === $double['id'];
+        $out[] = $doubleWasWhite ? [$lower['id'], $double['id'], null] : [$double['id'], $lower['id'], null];
+    }
+    return $out;
+}
+
 // ── Standings ────────────────────────────────────────────────────────────────
 
 /**
@@ -771,6 +1044,7 @@ function computeStandings(int $tournamentId, ?string $system = null): array {
             'points' => 0.0, 'games' => 0, 'wins' => 0, 'draws' => 0, 'losses' => 0,
             'opponents' => [], // [opponentId, myScore]
             'buchholz' => 0.0, 'buchholz_cut1' => 0.0, 'sonneborn' => 0.0, 'rank' => 0,
+            'scores' => [], 'best' => 0.0, 'average' => 0.0, 'counted' => 0,
         ];
     }
 
@@ -794,6 +1068,7 @@ function computeStandings(int $tournamentId, ?string $system = null): array {
 
         $played = !in_array($g['result'], ['+-', '-+', '0-0'], true);
         foreach ([[$w, $scores[0]], [$b, $scores[1]]] as [$id, $s]) {
+            $rows[$id]['scores'][] = $s;
             if ($played) $rows[$id]['games']++;
             if ($s == 1.0) $rows[$id]['wins']++;
             elseif ($s == 0.5) $rows[$id]['draws']++;
@@ -817,20 +1092,39 @@ function computeStandings(int $tournamentId, ?string $system = null): array {
     }
     unset($row);
 
+    $t = getTournament($tournamentId);
     if ($system === null) {
-        $t = getTournament($tournamentId);
         $system = $t['system'] ?? 'swiss';
     }
 
-    $key = $system === 'round_robin'
-        ? fn($r) => [$r['points'], $r['sonneborn'], $r['wins']]
-        : fn($r) => [$r['points'], $r['buchholz_cut1'], $r['buchholz'], $r['sonneborn'], $r['wins']];
+    // Dynamic system: only the best N results count (N = counted_results)
+    $countedResults = max(1, (int)($t['counted_results'] ?? 4));
+    foreach ($rows as &$row) {
+        $sorted = $row['scores'];
+        rsort($sorted);
+        $best = array_slice($sorted, 0, $countedResults);
+        $row['best']    = (float)array_sum($best);
+        $row['counted'] = count($best);
+        $row['average'] = count($row['scores']) ? round(array_sum($row['scores']) / count($row['scores']), 4) : 0.0;
+    }
+    unset($row);
+
+    if ($system === 'dynamic') {
+        // Provisional tie-breaks: quality (average per game), then wins
+        $key = fn($r) => [$r['best'], $r['average'], $r['wins']];
+    } elseif ($system === 'round_robin') {
+        $key = fn($r) => [$r['points'], $r['sonneborn'], $r['wins']];
+    } else {
+        $key = fn($r) => [$r['points'], $r['buchholz_cut1'], $r['buchholz'], $r['sonneborn'], $r['wins']];
+    }
 
     $rows = array_values($rows);
     usort($rows, function ($a, $b) use ($key) {
         $c = $key($b) <=> $key($a);
         if ($c !== 0) return $c;
-        return [(int)($a['seed'] ?? PHP_INT_MAX), $a['last_name']] <=> [(int)($b['seed'] ?? PHP_INT_MAX), $b['last_name']];
+        // Same score: seed, then rating (late entries have no seed), then name
+        return [(int)($a['seed'] ?? PHP_INT_MAX), -(int)($a['rating'] ?? 0), $a['last_name']]
+           <=> [(int)($b['seed'] ?? PHP_INT_MAX), -(int)($b['rating'] ?? 0), $b['last_name']];
     });
 
     $prev = null;
@@ -846,7 +1140,8 @@ function computeStandings(int $tournamentId, ?string $system = null): array {
 
 /**
  * Round-by-round results of each player, for the crosstable-style grid:
- * [playerId][roundNumber] = ['opp' => id|null, 'colour' => 'W'|'B'|null, 'score' => float|null]
+ * [playerId][roundNumber] = list of ['opp' => id|null, 'colour' => 'W'|'B'|null, 'score' => float|null]
+ * (a list, because in the dynamic system a player can play twice in a round)
  */
 function playerRoundGrid(int $tournamentId): array {
     $grid = [];
@@ -855,12 +1150,12 @@ function playerRoundGrid(int $tournamentId): array {
         $w = (int)$g['white_player_id'];
         $scores = resultScores($g['result']);
         if ($g['black_player_id'] === null) {
-            $grid[$w][$r] = ['opp' => null, 'colour' => null, 'score' => $scores[0] ?? null, 'result' => $g['result']];
+            $grid[$w][$r][] = ['opp' => null, 'colour' => null, 'score' => $scores[0] ?? null, 'result' => $g['result']];
             continue;
         }
         $b = (int)$g['black_player_id'];
-        $grid[$w][$r] = ['opp' => $b, 'colour' => 'W', 'score' => $scores[0] ?? null, 'result' => $g['result']];
-        $grid[$b][$r] = ['opp' => $w, 'colour' => 'B', 'score' => $scores[1] ?? null, 'result' => $g['result']];
+        $grid[$w][$r][] = ['opp' => $b, 'colour' => 'W', 'score' => $scores[0] ?? null, 'result' => $g['result']];
+        $grid[$b][$r][] = ['opp' => $w, 'colour' => 'B', 'score' => $scores[1] ?? null, 'result' => $g['result']];
     }
     return $grid;
 }

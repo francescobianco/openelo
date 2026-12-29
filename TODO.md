@@ -7,7 +7,24 @@ leggere queste email per le ipotesi di stili di circuito:
  il knockout proposto da James chesswhitstable@gmail.com
 ---
 
-# TODO — Piattaforma tornei (missione attuale, dicembre 2026)
+# TODO — Tornei asincroni a partecipazione dinamica (missione attuale, 29/12/2026)
+
+Fatto: sistema `dynamic` (abbinamento tra vicini, triangolo al posto del bye,
+classifica sui migliori N risultati, indisponibilità per turno, iscrizioni a
+torneo in corso dal turno successivo, riorganizzazione del turno avviato).
+
+- [x] Amministratori del torneo (invito via email, tutto tranne eliminare e nominare)
+- [ ] Trasferire la proprietà del torneo a un amministratore
+- [ ] Definire gli spareggi definitivi (oggi provvisori: media punti, vittorie)
+- [ ] Regole di dettaglio sui colori (es. evitare tre volte lo stesso colore)
+- [ ] Durata della stagione / numero massimo di turni (oggi aperto)
+- [ ] Decidere se i forfait contano tra i migliori N ("nessun punto senza giocare")
+- [ ] Indisponibilità dichiarata dal giocatore stesso (oggi la segna l'organizzatore)
+- [ ] Turno "mensile" come mese di calendario invece di 30 giorni?
+
+---
+
+# TODO — Piattaforma tornei (inizio dicembre 2026)
 
 Fatto: tornei (svizzero / girone), iscrizione giocatori (singola, elenco
 incollato, import da classe), lancio turni con scadenza, risultati e link

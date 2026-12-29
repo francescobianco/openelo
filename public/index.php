@@ -30,6 +30,7 @@ $page = $_GET['page'] ?? 'home';
 $tournamentPages = [
     'home', 'register', 'login', 'logout', 'verify', 'forgot_password', 'reset_password',
     'dashboard', 'account', 'tournaments', 'tournament_manage', 'tournament', 'explore',
+    'admin_invite',
 ];
 
 // --- LEGACY: chess school platform (Aug 2026 mission) ---

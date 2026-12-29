@@ -1,21 +1,29 @@
 # OpenELO
 
-> **Chess tournaments, one round a week.**
+> **Asynchronous chess tournaments, open to everyone.**
 
-Tournament management and tournament direction system: anyone creates an
-account, creates tournaments, registers players and launches the rounds.
-**Standings and pairings are public**. Games are played over the board,
-online on an independent platform (Lichess, Chess.com, ...), or both:
-OpenELO never hosts the games, it directs the tournament.
+Anyone creates an account, creates a tournament, registers players and
+launches the rounds; **standings and pairings are public**. Games are played
+over the board, online on an independent platform, or both.
 
-The flagship format is the **asynchronous tournament**: one round per week,
-each round with its own deadline.
+The flagship format is the **asynchronous dynamic tournament** (system
+`dynamic`, "open async Swiss"):
 
-> **Mission change (December 2026).** OpenELO was first a decentralized Elo
-> rating system, then (August 2026) a platform for chess courses and schools.
-> Both products are **still in the repository and still working**
-> (see [Legacy](#legacy-products)), they are simply no longer the main entry
-> point. See `DESIGN.md`.
+- **monthly rounds**, players agree on date and time
+- **entries always open**: newcomers play from the next round
+- a player can **sit out a month** without leaving, keeping their results
+- **no byes**: with an odd number the last three form a **triangle** and the
+  second-last plays two games (11 players: 1-2, 3-4, 5-6, 7-8, 9-10, 10-11)
+- standings = **sum of the best 4 results** (configurable)
+- the round in progress can be **re-paired** keeping the games already played
+- **administrators**: the creator invites them by email; they can manage everything
+  except deleting the tournament and appointing other administrators
+
+Swiss system and round robin are still available as alternative systems.
+
+> **Mission history.** Decentralized Elo rating → chess schools (Aug 2026) →
+> weekly tournaments (early Dec 2026) → asynchronous dynamic tournaments
+> (end of Dec 2026). Nothing has been removed: see `DESIGN.md`.
 
 ## Quick Start
 
@@ -28,7 +36,14 @@ Open http://localhost:8080
 
 ## Features
 
-### Tournament platform (current mission)
+### Asynchronous dynamic tournaments (current mission)
+
+- New system `dynamic`: pairing by neighbours, triangle instead of byes,
+  best-N standings (`tournaments.counted_results`), absences per round
+  (`tournament_absences`), re-pair of the round in progress
+- Defaults for a new tournament: dynamic system, 30 days per round, best 4
+
+### Tournament platform (early December 2026)
 
 - Organizer accounts: sign up, log in, email verification, password reset
 - Tournaments: Swiss system or round robin, number of rounds, days per round

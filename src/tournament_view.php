@@ -32,6 +32,7 @@ function tournamentCard(array $t, bool $manage = false): string {
             <h3>
                 <?= htmlspecialchars($t['name']) ?>
                 <?= tournamentStatusBadge($t['status']) ?>
+                <?php if (($t['role'] ?? '') === 'admin'): ?><span class="badge badge-pending"><?= __('tadm_role_admin') ?></span><?php endif; ?>
             </h3>
             <div class="circuit-meta">
                 <span><?= htmlspecialchars($systems[$t['system']] ?? $t['system']) ?></span>
@@ -43,6 +44,8 @@ function tournamentCard(array $t, bool $manage = false): string {
                 <div class="tour-progress-bar" style="width: <?= min(100, (int)round($current / $total * 100)) ?>%"></div>
             </div>
             <div class="circuit-date"><?= __('tour_round') ?> <?= $current ?> <?= __('tour_round_of') ?> <?= $total ?></div>
+            <?php elseif ($t['status'] !== 'registration' && $current > 0): ?>
+            <div class="circuit-date"><?= __('tour_round') ?> <?= $current ?> · <?= __('tour_open_ended') ?></div>
             <?php elseif (!empty($t['start_date'])): ?>
             <div class="circuit-date"><?= __('tour_start_date') ?>: <?= tournamentDate($t['start_date']) ?></div>
             <?php endif; ?>
@@ -57,9 +60,13 @@ function tournamentCard(array $t, bool $manage = false): string {
 
 /**
  * Standings table. $grid (optional) adds a column per round.
+ * $absences ([playerId][round] = true) marks the rounds a player sat out.
  */
-function standingsTable(array $standings, array $tournament, array $rounds = [], array $grid = []): string {
-    $isRR = $tournament['system'] === 'round_robin';
+function standingsTable(array $standings, array $tournament, array $rounds = [], array $grid = [], array $absences = []): string {
+    $system    = $tournament['system'];
+    $isRR      = $system === 'round_robin';
+    $isDynamic = $system === 'dynamic';
+    $counted   = max(1, (int)($tournament['counted_results'] ?? 4));
     $rankOf = [];
     foreach ($standings as $row) $rankOf[(int)$row['id']] = (int)$row['rank'];
 
@@ -74,18 +81,26 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
                     <?php foreach ($rounds as $r): ?>
                     <th class="num tour-round-col"><?= (int)$r['number'] ?></th>
                     <?php endforeach; ?>
+                    <?php if ($isDynamic): ?>
+                    <th class="num" title="<?= htmlspecialchars(sprintf(__('tour_best_n_title'), $counted)) ?>"><?= sprintf(__('tour_best_n'), $counted) ?></th>
+                    <th class="num"><?= __('tour_games') ?></th>
+                    <th class="num"><?= __('tour_total') ?></th>
+                    <th class="num"><?= __('tour_average') ?></th>
+                    <?php else: ?>
                     <th class="num"><?= __('tour_points') ?></th>
                     <?php if (!$isRR): ?>
                     <th class="num"><?= __('tour_buchholz_cut1') ?></th>
                     <th class="num"><?= __('tour_buchholz') ?></th>
                     <?php endif; ?>
                     <th class="num"><?= __('tour_sonneborn') ?></th>
+                    <?php endif; ?>
                     <th class="num"><?= __('tour_wins') ?></th>
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($standings as $row): ?>
-                <tr class="<?= $row['status'] !== 'active' ? 'tour-withdrawn' : '' ?> <?= (int)$row['rank'] <= 3 && $row['points'] > 0 ? 'tour-podium tour-podium-' . (int)$row['rank'] : '' ?>">
+                <?php foreach ($standings as $row):
+                    $main = $isDynamic ? (float)$row['best'] : (float)$row['points']; ?>
+                <tr class="<?= $row['status'] !== 'active' ? 'tour-withdrawn' : '' ?> <?= (int)$row['rank'] <= 3 && $main > 0 ? 'tour-podium tour-podium-' . (int)$row['rank'] : '' ?>">
                     <td><span class="tour-rank"><?= (int)$row['rank'] ?></span></td>
                     <td>
                         <strong><?= htmlspecialchars(playerName($row)) ?></strong>
@@ -94,30 +109,44 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
                     </td>
                     <td class="num"><?= $row['rating'] ? (int)$row['rating'] : '' ?></td>
                     <?php foreach ($rounds as $r):
-                        $cell = $grid[(int)$row['id']][(int)$r['number']] ?? null; ?>
+                        $cells = $grid[(int)$row['id']][(int)$r['number']] ?? []; ?>
                     <td class="num tour-round-col">
-                        <?php if (!$cell): ?>
+                        <?php if (empty($cells)): ?>
+                            <?php if (!empty($absences[(int)$row['id']][(int)$r['number']])): ?>
+                            <span class="tour-cell tour-absent" title="<?= __('tour_absent') ?>"><?= __('tour_absent_short') ?></span>
+                            <?php else: ?>
                             <span class="tour-muted">–</span>
-                        <?php elseif ($cell['opp'] === null): ?>
+                            <?php endif; ?>
+                        <?php else: foreach ($cells as $i => $cell): ?>
+                            <?= $i > 0 ? '<br>' : '' ?>
+                            <?php if ($cell['opp'] === null): ?>
                             <span class="tour-cell" title="<?= __('tour_bye') ?>">+</span>
-                        <?php else: ?>
+                            <?php else: ?>
                             <span class="tour-cell tour-cell-<?= $cell['colour'] === 'W' ? 'w' : 'b' ?>"><?= $rankOf[$cell['opp']] ?? '?' ?><?= $cell['score'] === null ? '' : ($cell['score'] == 1 ? '+' : ($cell['score'] == 0.5 ? '=' : '-')) ?></span>
-                        <?php endif; ?>
+                            <?php endif; ?>
+                        <?php endforeach; endif; ?>
                     </td>
                     <?php endforeach; ?>
+                    <?php if ($isDynamic): ?>
+                    <td class="num"><strong class="tour-points"><?= formatPoints((float)$row['best']) ?></strong></td>
+                    <td class="num"><?= count($row['scores']) ?></td>
+                    <td class="num"><?= formatPoints((float)$row['points']) ?></td>
+                    <td class="num"><?= count($row['scores']) ? rtrim(rtrim(number_format((float)$row['average'], 2, ',', ''), '0'), ',') : '' ?></td>
+                    <?php else: ?>
                     <td class="num"><strong class="tour-points"><?= formatPoints((float)$row['points']) ?></strong></td>
                     <?php if (!$isRR): ?>
                     <td class="num"><?= formatPoints((float)$row['buchholz_cut1']) ?></td>
                     <td class="num"><?= formatPoints((float)$row['buchholz']) ?></td>
                     <?php endif; ?>
                     <td class="num"><?= rtrim(rtrim(number_format((float)$row['sonneborn'], 2, ',', ''), '0'), ',') ?></td>
+                    <?php endif; ?>
                     <td class="num"><?= (int)$row['wins'] ?></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
     </div>
-    <p class="tour-muted tour-note"><?= __('tour_tiebreak_note_' . ($isRR ? 'round_robin' : 'swiss')) ?></p>
+    <p class="tour-muted tour-note"><?= $isDynamic ? sprintf(__('tour_tiebreak_note_dynamic'), $counted) : __('tour_tiebreak_note_' . ($isRR ? 'round_robin' : 'swiss')) ?></p>
     <?php
     return ob_get_clean();
 }
@@ -147,8 +176,8 @@ function pairingPlayerCell(array $g, string $side): string {
 function tournamentFormDefaults(): array {
     return [
         'name' => '', 'description' => '', 'location' => '', 'mode' => 'hybrid',
-        'online_platform' => '', 'system' => 'swiss', 'rounds_planned' => '5',
-        'round_days' => '7', 'time_control' => '', 'start_date' => '', 'is_public' => '1',
+        'online_platform' => '', 'system' => 'dynamic', 'rounds_planned' => '5',
+        'round_days' => '30', 'counted_results' => '4', 'time_control' => '', 'start_date' => '', 'is_public' => '1',
     ];
 }
 
@@ -164,10 +193,11 @@ function tournamentFormFromPost(array $post): array {
     if ($form['name'] === '') {
         throw new Exception(__('error_required'));
     }
-    if (!array_key_exists($form['system'], tournamentSystems())) $form['system'] = 'swiss';
+    if (!array_key_exists($form['system'], tournamentSystems())) $form['system'] = 'dynamic';
     if (!array_key_exists($form['mode'], tournamentModes()))     $form['mode'] = 'offline';
     $form['rounds_planned'] = (string)max(1, min(30, (int)$form['rounds_planned'] ?: 5));
-    $form['round_days']     = (string)max(1, min(60, (int)$form['round_days'] ?: 7));
+    $form['round_days']     = (string)max(1, min(60, (int)$form['round_days'] ?: 30));
+    $form['counted_results'] = (string)max(1, min(30, (int)$form['counted_results'] ?: 4));
     return $form;
 }
 
@@ -185,17 +215,23 @@ function tournamentFormFields(array $form, bool $lockSystem = false): string {
     <div class="form-row">
         <div class="form-group">
             <label for="system"><?= __('tour_system') ?></label>
-            <select id="system" name="system" <?= $lockSystem ? 'disabled' : '' ?> onchange="document.getElementById('rounds-wrap').style.display = this.value === 'swiss' ? '' : 'none'">
+            <select id="system" name="system" <?= $lockSystem ? 'disabled' : '' ?>>
                 <?php foreach (tournamentSystems() as $value => $label): ?>
                 <option value="<?= $value ?>" <?= $form['system'] === $value ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
                 <?php endforeach; ?>
             </select>
             <?php if ($lockSystem): ?><input type="hidden" name="system" value="<?= htmlspecialchars($form['system']) ?>"><?php endif; ?>
-            <small class="tour-muted" id="rr-hint" style="<?= $form['system'] === 'round_robin' ? '' : 'display:none' ?>"><?= __('tour_rounds_rr_hint') ?></small>
+            <small class="tour-muted" data-system-only="dynamic"><?= __('tour_dynamic_hint') ?></small>
+            <small class="tour-muted" data-system-only="round_robin"><?= __('tour_rounds_rr_hint') ?></small>
         </div>
-        <div class="form-group" id="rounds-wrap" style="<?= $form['system'] === 'swiss' ? '' : 'display:none' ?>">
+        <div class="form-group" data-system-only="swiss">
             <label for="rounds_planned"><?= __('tour_rounds_planned') ?></label>
             <input type="number" id="rounds_planned" name="rounds_planned" min="1" max="30" value="<?= htmlspecialchars($form['rounds_planned']) ?>">
+        </div>
+        <div class="form-group" data-system-only="dynamic">
+            <label for="counted_results"><?= __('tour_counted_results') ?></label>
+            <input type="number" id="counted_results" name="counted_results" min="1" max="30" value="<?= htmlspecialchars($form['counted_results']) ?>">
+            <small class="tour-muted"><?= __('tour_counted_results_hint') ?></small>
         </div>
     </div>
 
@@ -251,8 +287,15 @@ function tournamentFormFields(array $form, bool $lockSystem = false): string {
     </div>
     <script>
     (function () {
-        var sel = document.getElementById('system'), hint = document.getElementById('rr-hint');
-        if (sel && hint) sel.addEventListener('change', function () { hint.style.display = this.value === 'round_robin' ? '' : 'none'; });
+        var sel = document.getElementById('system');
+        if (!sel) return;
+        function sync() {
+            document.querySelectorAll('[data-system-only]').forEach(function (el) {
+                el.style.display = el.getAttribute('data-system-only') === sel.value ? '' : 'none';
+            });
+        }
+        sel.addEventListener('change', sync);
+        sync();
     })();
     </script>
     <?php

@@ -603,3 +603,30 @@ function sendStudentClassInvite(string $email, string $studentName, string $clas
 
     return sendConfirmationEmail($email, $subject, $message, $url, MAIL_BUTTON_INFO, $button);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tournament Platform - Administrator invitation
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Invite someone to administer a tournament. The link works once they are
+ * logged in (or registered) with this same email address.
+ */
+function sendTournamentAdminInvite(string $email, string $tournamentName, string $inviterName, string $token): bool {
+    $lang = getCurrentLang();
+    $url = BASE_URL . '/?page=admin_invite&token=' . $token;
+    $t = htmlspecialchars($tournamentName);
+    $i = htmlspecialchars($inviterName);
+
+    if ($lang === 'it') {
+        $subject = "Invito ad amministrare il torneo: {$tournamentName}";
+        $message = "Ciao,<br><br><strong>{$i}</strong> ti invita ad amministrare il torneo <strong>{$t}</strong> su OpenELO.<br><br>Da amministratore potrai gestire giocatori, turni e risultati.<br><br>Se non hai ancora un account, registrati con <strong>questo indirizzo email</strong> e poi apri di nuovo il link.";
+        $button  = "Accetta l'invito";
+    } else {
+        $subject = "Invitation to administer the tournament: {$tournamentName}";
+        $message = "Hi,<br><br><strong>{$i}</strong> invites you to administer the tournament <strong>{$t}</strong> on OpenELO.<br><br>As an administrator you will manage players, rounds and results.<br><br>No account yet? Sign up with <strong>this email address</strong>, then open the link again.";
+        $button  = "Accept the invitation";
+    }
+
+    return sendConfirmationEmail($email, $subject, $message, $url, MAIL_BUTTON_COLOR, $button);
+}

@@ -32,4 +32,6 @@ return [
 
     // --- Tournament Platform (tournaments / players / rounds / pairings) ---
     '20261206000001_create_tournaments',
+    '20261229000001_dynamic_tournaments',
+    '20261229000002_tournament_admins',
 ];
