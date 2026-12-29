@@ -290,8 +290,13 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
         <a href="<?= $base ?>&tab=admins" class="tab <?= $tab === 'admins' ? 'active' : '' ?>"><?= __('tadm_tab') ?></a>
     </div>
 
-    <?php // ── Next-step banner: the one action that moves the tournament forward ── ?>
-    <?php if (!in_array($tab, ['settings', 'admins'], true) && $tournament['status'] !== 'finished'): ?>
+    <?php // ── Next-step bar: only when there is an action to take (launch a round,
+          //    finish the tournament). Pure notices (results still missing, too few
+          //    players) are not shown: they distracted more than they helped. ──
+    $bannerFinish = $lastRound && !$openEnded && (int)$lastRound['number'] >= $totalRounds
+                    && (int)$lastRound['pending_count'] === 0;
+    ?>
+    <?php if (!in_array($tab, ['settings', 'admins'], true) && $tournament['status'] !== 'finished' && ($canLaunch || $bannerFinish)): ?>
     <div class="tour-next card">
         <?php if ($canLaunch): ?>
             <div>
@@ -306,6 +311,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                 <input type="hidden" name="action" value="launch_round">
                 <button type="submit" class="btn btn-primary">▶ <?= sprintf(__('tour_launch_round'), $nextNumber) ?></button>
             </form>
+        <?php /* Notice removed from the bar (pending results):
         <?php elseif ($lastRound && (int)$lastRound['pending_count'] > 0): ?>
             <div>
                 <strong><?= __('tour_round') ?> <?= (int)$lastRound['number'] ?> · <?= sprintf(__('tour_pending_results'), (int)$lastRound['pending_count']) ?></strong>
@@ -314,15 +320,18 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             <?php if ($tab !== 'rounds'): ?>
             <a href="<?= $base ?>&tab=rounds" class="btn btn-primary"><?= __('tour_save_results') ?></a>
             <?php endif; ?>
-        <?php elseif ($lastRound && !$openEnded && (int)$lastRound['number'] >= $totalRounds): ?>
+        */ ?>
+        <?php elseif ($bannerFinish): ?>
             <div><strong><?= __('tour_all_rounds_done') ?></strong></div>
             <form method="POST" action="<?= $base ?>">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="finish">
                 <button type="submit" class="btn btn-primary">🏆 <?= __('tour_finish') ?></button>
             </form>
+        <?php /* Notice removed from the bar (too few players):
         <?php else: ?>
             <div class="tour-muted"><?= __('tour_error_few_players') ?></div>
+        */ ?>
         <?php endif; ?>
     </div>
     <?php endif; ?>
