@@ -33,7 +33,7 @@ if (!$tournament) {
 }
 
 $base = '?page=tournament_manage&id=' . $tournamentId;
-$tabs = ['players', 'rounds', 'standings', 'settings', 'admins'];
+$tabs = ['players', 'add', 'bulk', 'rounds', 'standings', 'settings', 'admins'];
 $isOwner = $tournament['role'] === 'owner';
 $tab  = $_GET['tab'] ?? ($tournament['status'] === 'registration' ? 'players' : 'rounds');
 if (!in_array($tab, $tabs, true)) $tab = 'players';
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'add_player':
                 addTournamentPlayer($tournament, $_POST);
                 setFlash('success', __('tour_player_added'));
-                redirectTo($base . '&tab=players');
+                redirectTo($base . '&tab=add');
 
             case 'bulk_add':
                 $count = 0;
@@ -284,6 +284,10 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
 
     <div class="tabs">
         <a href="<?= $base ?>&tab=players" class="tab <?= $tab === 'players' ? 'active' : '' ?>"><?= __('tour_tab_players') ?> (<?= count($activePlayers) ?>)</a>
+        <?php if ($canAddPlayers): ?>
+        <a href="<?= $base ?>&tab=add" class="tab <?= $tab === 'add' ? 'active' : '' ?>">＋ <?= __('tour_player_add') ?></a>
+        <a href="<?= $base ?>&tab=bulk" class="tab <?= $tab === 'bulk' ? 'active' : '' ?>">📋 <?= __('tour_bulk_add') ?></a>
+        <?php endif; ?>
         <a href="<?= $base ?>&tab=rounds" class="tab <?= $tab === 'rounds' ? 'active' : '' ?>"><?= __('tour_tab_rounds') ?></a>
         <a href="<?= $base ?>&tab=standings" class="tab <?= $tab === 'standings' ? 'active' : '' ?>"><?= __('tour_tab_standings') ?></a>
         <a href="<?= $base ?>&tab=settings" class="tab <?= $tab === 'settings' ? 'active' : '' ?>"><?= __('tour_tab_settings') ?></a>
@@ -430,11 +434,13 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     </div>
     <?php endif; ?>
 
-    <?php if ($canAddPlayers): ?>
-    <div class="create-grid-2">
+    <?php endif; /* end players tab */ ?>
+
+    <?php if ($tab === 'add' && $canAddPlayers): ?>
+    <!-- ── Add one player ───────────────────────────────────────────── -->
         <div class="create-section">
             <h2><?= __('tour_player_add') ?></h2>
-            <form method="POST" action="<?= $base ?>&tab=players">
+            <form method="POST" action="<?= $base ?>&tab=add">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="add_player">
                 <div class="form-row">
@@ -452,10 +458,13 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                 <button type="submit" class="btn btn-primary"><?= __('tour_player_add') ?></button>
             </form>
         </div>
+    <?php endif; ?>
 
+    <?php if ($tab === 'bulk' && $canAddPlayers): ?>
+    <!-- ── Paste a list ─────────────────────────────────────────────── -->
         <div class="create-section">
             <h2><?= __('tour_bulk_add') ?></h2>
-            <form method="POST" action="<?= $base ?>&tab=players">
+            <form method="POST" action="<?= $base ?>&tab=bulk">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="bulk_add">
                 <div class="form-group">
@@ -486,8 +495,6 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             <?php endif; ?>
             */ ?>
         </div>
-    </div>
-    <?php endif; ?>
     <?php endif; ?>
 
     <?php if ($tab === 'rounds'): ?>
