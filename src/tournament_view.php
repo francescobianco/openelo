@@ -91,7 +91,14 @@ function tournamentCard(array $t, bool $manage = false): string {
  * Standings table. $grid (optional) adds a column per round.
  * $absences ([playerId][round] = true) marks the rounds a player sat out.
  */
-function standingsTable(array $standings, array $tournament, array $rounds = [], array $grid = [], array $absences = []): string {
+/*
+ * The round-by-round matrix (one column per round) is no longer shown: to see
+ * whom a player met, click the name and open their report card in the tournament.
+ * $rounds / $grid / $absences are kept for compatibility but unused.
+ * $playerLink: URL prefix, the player id is appended (empty = no link).
+ */
+function standingsTable(array $standings, array $tournament, array $rounds = [], array $grid = [], array $absences = [], string $playerLink = ''): string {
+    $rounds = []; // matrix hidden (see above)
     $system    = $tournament['system'];
     $isRR      = $system === 'round_robin';
     $isDynamic = $system === 'dynamic';
@@ -132,7 +139,11 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
                 <tr class="<?= $row['status'] !== 'active' ? 'tour-withdrawn' : '' ?> <?= (int)$row['rank'] <= 3 && $main > 0 ? 'tour-podium tour-podium-' . (int)$row['rank'] : '' ?>">
                     <td><span class="tour-rank"><?= (int)$row['rank'] ?></span></td>
                     <td>
+                        <?php if ($playerLink !== ''): ?>
+                        <a href="<?= htmlspecialchars($playerLink . (int)$row['id']) ?>" class="tour-player-link"><strong><?= htmlspecialchars(playerName($row)) ?></strong></a>
+                        <?php else: ?>
                         <strong><?= htmlspecialchars(playerName($row)) ?></strong>
+                        <?php endif; ?>
                         <?php if (!empty($row['club'])): ?><small class="tour-muted"> · <?= htmlspecialchars($row['club']) ?></small><?php endif; ?>
                         <?php if ($row['status'] !== 'active'): ?><small class="tour-muted"> (<?= __('tour_withdrawn') ?>)</small><?php endif; ?>
                     </td>

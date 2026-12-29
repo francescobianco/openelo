@@ -2535,3 +2535,25 @@ button.tour-round-chip { font-family: inherit; font-size: inherit; cursor: point
 }
 .tour-toast.error { background: #d33; }
 .tour-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Pagella del giocatore nel torneo ──────────────────────────────────── */
+.tour-player-link { color: inherit; text-decoration: none; border-bottom: 2px solid transparent; }
+.tour-player-link:hover { color: var(--brand-blue); border-bottom-color: currentColor; }
+.tour-report-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.tour-report-head h2 { margin: 0; font-size: 1.5rem; }
+.tour-report-rank { width: 2.6rem; height: 2.6rem; font-size: 1.15rem; flex: 0 0 auto; }
+.tour-report-points { margin-left: auto; text-align: right; display: flex; flex-direction: column; }
+.tour-report-points strong { font-size: 2rem; line-height: 1; color: var(--brand-green-dark); }
+.tour-report-stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; padding: 0.7rem 1rem; margin-bottom: 1.25rem; border-radius: var(--radius-sm); background: var(--bg-soft); font-size: 0.92rem; }
+.tour-colour { display: inline-block; width: 0.95rem; height: 0.95rem; border-radius: 3px; border: 2px solid var(--text-primary); vertical-align: middle; }
+.tour-colour-w { background: #fff; }
+.tour-colour-b { background: var(--text-primary); }
+.tour-outcome { display: inline-block; min-width: 4.2rem; padding: 0.2rem 0.6rem; border-radius: var(--radius-pill); font-weight: 800; font-size: 0.85rem; line-height: 1.2; }
+.tour-outcome-win { background: rgba(127, 178, 54, 0.18); color: var(--brand-green-dark); }
+.tour-outcome-draw { background: rgba(28, 176, 246, 0.14); color: var(--brand-blue-dark); }
+.tour-outcome-loss { background: rgba(255, 75, 75, 0.12); color: #c33; }
+.tour-outcome-pending { background: var(--bg-soft); color: var(--text-secondary); font-weight: 700; }
+.tour-report-counted td { background: rgba(255, 197, 49, 0.08); }
+.tour-counted-mark { color: #e5a400; }
+.tour-report-absent td { font-style: italic; }
+@media (max-width: 560px) { .tour-report-head { flex-wrap: wrap; } .tour-report-points { margin-left: 0; text-align: left; } }

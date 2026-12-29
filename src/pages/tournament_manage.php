@@ -760,7 +760,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     <?php if (empty($rounds)): ?>
     <p class="empty-state"><?= __('tour_standings_none') ?></p>
     <?php else: ?>
-    <?= standingsTable(computeStandings($tournamentId, $tournament['system']), $tournament, $rounds, playerRoundGrid($tournamentId), $allAbsences) ?>
+    <?= standingsTable(computeStandings($tournamentId, $tournament['system']), $tournament, [], [], [], '?page=tournament&id=' . $tournamentId . '&tab=player&player=') ?>
     <?php endif; ?>
     <?php endif; ?>
 
