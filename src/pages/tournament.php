@@ -72,8 +72,8 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
         </div>
     </div>
 
-    <?php // Round status and description are not shown on a player's report card ?>
-    <?php if ($tab !== 'player' && $last && $tournament['status'] === 'running'): ?>
+    <?php // Round status bar and description: hidden from the public page (kept in code) ?>
+    <?php if (false && $tab !== 'player' && $last && $tournament['status'] === 'running'): ?>
     <div class="tour-next card">
         <div>
             <strong><?= __('tour_round') ?> <?= (int)$last['number'] ?><?= $total ? ' ' . __('tour_round_of') . ' ' . $total : ' · ' . __('tour_open_ended') ?></strong>
@@ -89,7 +89,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
     </div>
     <?php endif; ?>
 
-    <?php if ($tab !== 'player' && !empty($tournament['description'])): ?>
+    <?php if (false && $tab !== 'player' && !empty($tournament['description'])): ?>
     <div class="card"><p><?= nl2br(htmlspecialchars($tournament['description'])) ?></p></div>
     <?php endif; ?>
 
