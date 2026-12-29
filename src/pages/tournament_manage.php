@@ -578,8 +578,8 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                         <tr>
                             <th><?= __('tour_board') ?></th>
                             <th><?= __('tour_white') ?></th>
-                            <th class="center"><?= __('tour_result') ?></th>
                             <th><?= __('tour_black') ?></th>
+                            <th class="center"><?= __('tour_result') ?></th>
                             <?php /* Game link: not supported for now
                             <th><?= __('tour_game_url') ?></th>
                             */ ?>
@@ -591,6 +591,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                         <tr class="<?= $g['result'] === null ? 'tour-pending' : '' ?><?= $g['result'] === null && $launchBlocked && $g['black_player_id'] !== null ? ' tour-missing' : '' ?>">
                             <td><?= $g['black_player_id'] === null ? '' : (int)$g['board'] ?></td>
                             <td><?= pairingPlayerCell($g, 'white') ?></td>
+                            <td><?= pairingPlayerCell($g, 'black') ?></td>
                             <td class="center">
                                 <?php if ($g['black_player_id'] === null): ?>
                                     <span class="badge badge-pending"><?= __('tour_bye') ?> · 1</span>
@@ -603,7 +604,6 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                                 </select>
                                 <?php endif; ?>
                             </td>
-                            <td><?= pairingPlayerCell($g, 'black') ?></td>
                             <?php /* Game link: not supported for now
                             <td>
                                 <?php if ($g['black_player_id'] !== null): ?>
