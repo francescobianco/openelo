@@ -2574,10 +2574,8 @@ button.tour-round-chip { font-family: inherit; font-size: inherit; cursor: point
 .tour-standings th:nth-child(2),
 .tour-standings td:nth-child(2) { text-align: left; }
 
-/* ── Doppio turno (triangolo) evidenziato negli abbinamenti ────────────── */
-.tour-pairings td.tour-double { background: rgba(206, 130, 255, 0.12); box-shadow: inset 0 0 0 2px rgba(206, 130, 255, 0.55); border-radius: 8px; }
-.tour-double-mark {
-    display: inline-block; vertical-align: middle; margin-right: 0.25rem;
-    padding: 0.1rem 0.5rem; border-radius: var(--radius-pill);
-    background: var(--brand-purple); color: #fff; font-size: 0.72rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em;
-}
+/* ── Doppio turno (triangolo): righe scure, giocatore in grassetto ───── */
+.tour-pairings tr.tour-double-row td,
+.tour-pairings tr.tour-double-row.tour-pending td { background: rgba(75, 45, 120, 0.16); }
+.tour-pairings tr.tour-double-row td:first-child { box-shadow: inset 4px 0 0 var(--brand-purple); }
+.tour-pairings td.tour-double-player { font-weight: 900; }

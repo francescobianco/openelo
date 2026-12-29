@@ -630,8 +630,11 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             $pid = $g[$side . '_player_id'];
             $cell = pairingPlayerCell($g, $side);
             if ($pid === null || ($gamesInRound[(int)$pid] ?? 0) < 2) return '<td>' . $cell . '</td>';
-            return '<td class="tour-double"><span class="tour-double-mark" title="' . htmlspecialchars(__('tour_double_title')) . '">△ ' . __('tour_double') . '</span> ' . $cell . '</td>';
+            // the double-round player is in bold (the whole row is tinted, see tour-double-row)
+            return '<td class="tour-double-player" title="' . htmlspecialchars(__('tour_double_title')) . '">' . $cell . '</td>';
         };
+        $isDoubleRow = fn(array $g) => ($gamesInRound[(int)$g['white_player_id']] ?? 0) > 1
+            || ($g['black_player_id'] !== null && ($gamesInRound[(int)$g['black_player_id']] ?? 0) > 1);
         $resultOptions = tournamentResults();
     ?>
     <?php /* round picker moved above, together with the "Genera turno" button */ ?>
@@ -664,7 +667,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                     </thead>
                     <tbody>
                         <?php foreach ($pairings as $g): ?>
-                        <tr class="<?= $g['result'] === null ? 'tour-pending' : '' ?><?= $g['result'] === null && $launchBlocked && $g['black_player_id'] !== null ? ' tour-missing' : '' ?>">
+                        <tr class="<?= $isDoubleRow($g) ? 'tour-double-row ' : '' ?><?= $g['result'] === null ? 'tour-pending' : '' ?><?= $g['result'] === null && $launchBlocked && $g['black_player_id'] !== null ? ' tour-missing' : '' ?>">
                             <td><?= $g['black_player_id'] === null ? '' : (int)$g['board'] ?></td>
                             <?= $doubleCell($g, 'white') ?>
                             <?= $doubleCell($g, 'black') ?>
