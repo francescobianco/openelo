@@ -557,7 +557,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                                 <?php if ($g['black_player_id'] === null): ?>
                                     <span class="badge badge-pending"><?= __('tour_bye') ?> · 1</span>
                                 <?php else: ?>
-                                <select name="result[<?= (int)$g['id'] ?>]" class="tour-result-select">
+                                <select name="result[<?= (int)$g['id'] ?>]" class="tour-result-select<?= $g['result'] ? ' is-set' : '' ?>" onchange="this.classList.toggle('is-set', this.value !== '')">
                                     <option value="">— <?= __('tour_to_play') ?> —</option>
                                     <?php foreach ($resultOptions as $value => $label): ?>
                                     <option value="<?= htmlspecialchars($value) ?>" <?= $g['result'] === $value ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>

@@ -2442,3 +2442,47 @@ tbody tr:last-child td { border-bottom: none; }
 .tadm-invite { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
 .tadm-invite h3 { font-size: 1.1rem; margin-bottom: 1rem; }
 .tadm-invite form { max-width: 520px; }
+
+/* ── Select del risultato e link partita negli abbinamenti ─────────────── */
+.tour-result-select,
+.tour-url-input {
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text-primary);
+    background-color: #fff;
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    padding: 0.45rem 0.9rem;
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.tour-result-select {
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    min-width: 9.5rem;
+    padding-right: 2.2rem;
+    text-align: center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23679622' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    /* da giocare: tratteggiata, testo smorzato */
+    border-style: dashed;
+    color: var(--text-secondary);
+}
+.tour-result-select.is-set {
+    border-style: solid;
+    border-color: var(--brand-green);
+    background-color: rgba(127, 178, 54, 0.12);
+    color: var(--brand-green-dark);
+}
+.tour-result-select option { color: var(--text-primary); font-weight: 600; }
+.tour-result-select:hover { border-color: var(--brand-green); }
+.tour-result-select:focus,
+.tour-url-input:focus {
+    outline: none;
+    border-color: var(--brand-green);
+    box-shadow: 0 0 0 4px rgba(127, 178, 54, 0.15);
+}
+.tour-url-input { font-weight: 600; font-size: 0.85rem; }
+.tour-url-input::placeholder { color: var(--text-secondary); font-weight: 500; }
