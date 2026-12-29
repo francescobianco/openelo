@@ -2505,3 +2505,22 @@ h1 > .badge, h2 > .badge, h3 > .badge {
 .tour-row-confirm { display: inline-flex; gap: 0.4rem; animation: tour-pop 0.15s ease-out; }
 .tour-row-confirm[hidden] { display: none; }
 @keyframes tour-pop { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+
+/* ── "Genera turno N": sempre in fila con i turni ──────────────────────── */
+.tour-generate-form { display: inline-flex; margin: 0; }
+button.tour-round-chip { font-family: inherit; font-size: inherit; cursor: pointer; }
+.tour-round-chip.tour-generate {
+    background: var(--brand-green);
+    border-color: var(--brand-green);
+    color: #fff;
+    box-shadow: 0 3px 0 var(--brand-green-dark);
+}
+.tour-round-chip.tour-generate:hover { filter: brightness(1.05); }
+.tour-round-chip.tour-generate:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--brand-green-dark); }
+.tour-generate-info { margin: -0.25rem 0 1rem; font-size: 0.88rem; }
+
+/* Risultati mancanti evidenziati quando il turno successivo non può partire */
+.tour-pairings tr.tour-missing td { background: rgba(255, 75, 75, 0.08); }
+.tour-pairings tr.tour-missing td:first-child { box-shadow: inset 4px 0 0 #ff4b4b; }
+.tour-pairings tr.tour-missing .tour-result-select { border-color: #ff4b4b; color: #d33; animation: tour-shake 0.4s ease-in-out 2; }
+@keyframes tour-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }

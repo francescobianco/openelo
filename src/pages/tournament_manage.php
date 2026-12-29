@@ -39,6 +39,7 @@ $tab  = $_GET['tab'] ?? ($tournament['status'] === 'registration' ? 'players' : 
 if (!in_array($tab, $tabs, true)) $tab = 'players';
 
 $error = null;
+$launchBlocked = false; // a launch was refused: show why and highlight the missing results
 $db    = Database::get();
 
 function redirectTo(string $url): void {
@@ -129,7 +130,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectTo($base . '&tab=rounds');
 
             case 'launch_round':
-                $number = launchNextRound($tournament);
+                try {
+                    $number = launchNextRound($tournament);
+                } catch (Exception $e) {
+                    $launchBlocked = true;
+                    $tab = 'rounds';
+                    unset($_GET['round']); // show the last round, where the missing results are
+                    throw $e;
+                }
                 setFlash('success', sprintf(__('tour_round_launched'), $number));
                 redirectTo($base . '&tab=rounds&round=' . $number);
 
@@ -306,9 +314,9 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     $bannerFinish = $lastRound && !$openEnded && (int)$lastRound['number'] >= $totalRounds
                     && (int)$lastRound['pending_count'] === 0;
     ?>
-    <?php if ($tab === 'rounds' && $tournament['status'] !== 'finished' && ($canLaunch || $bannerFinish)): ?>
+    <?php if ($tab === 'rounds' && $tournament['status'] !== 'finished' && $bannerFinish): ?>
     <div class="tour-next card">
-        <?php if ($canLaunch): ?>
+        <?php if (false): // launching moved to the round picker ("Genera turno N") ?>
             <div>
                 <strong><?= sprintf(__('tour_launch_round'), $nextNumber) ?></strong>
                 <div class="tour-muted"><?= count($availableNext) ?> <?= __('tour_available') ?><?= count($nextAbsent) ? ' · ' . count($nextAbsent) . ' ' . __('tour_absent_plural') : '' ?> · <?= __('tour_round_deadline') ?> <?= tournamentDate(date('Y-m-d', strtotime('+' . (int)$tournament['round_days'] . ' days'))) ?></div>
@@ -512,6 +520,34 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
 
     <?php if ($tab === 'rounds'): ?>
     <!-- ── Rounds ───────────────────────────────────────────────────── -->
+    <?php
+        $shownRound = (int)($_GET['round'] ?? ($lastRound['number'] ?? 0));
+        $showGenerate = $tournament['status'] !== 'finished' && $roundsLeft;
+    ?>
+    <div class="tour-round-picker">
+        <?php foreach ($rounds as $r): ?>
+        <a href="<?= $base ?>&tab=rounds&round=<?= (int)$r['number'] ?>"
+           class="tour-round-chip <?= (int)$r['number'] === $shownRound ? 'active' : '' ?> <?= (int)$r['pending_count'] > 0 ? 'pending' : 'done' ?>">
+            <?= __('tour_round') ?> <?= (int)$r['number'] ?>
+        </a>
+        <?php endforeach; ?>
+        <?php if ($showGenerate): ?>
+        <?php // Always offered: if the round cannot start yet, the page explains why ?>
+        <form method="POST" action="<?= $base ?>&tab=rounds" class="tour-generate-form"
+              <?php if ($canLaunch): ?>onsubmit="return confirm('<?= htmlspecialchars(__('tour_confirm_launch'), ENT_QUOTES) ?>');"<?php endif; ?>>
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="launch_round">
+            <button type="submit" class="tour-round-chip tour-generate">▶ <?= sprintf(__('tour_generate_round'), $nextNumber) ?></button>
+        </form>
+        <?php endif; ?>
+    </div>
+    <?php if ($showGenerate && $canLaunch): ?>
+    <p class="tour-muted tour-generate-info">
+        <?= count($availableNext) ?> <?= __('tour_available') ?><?= count($nextAbsent) ? ' · ' . count($nextAbsent) . ' ' . __('tour_absent_plural') : '' ?> · <?= __('tour_round_deadline') ?> <?= tournamentDate(date('Y-m-d', strtotime('+' . (int)$tournament['round_days'] . ' days'))) ?>
+        <?php if ($tournament['system'] === 'dynamic' && count($availableNext) % 2 === 1): ?><br>△ <?= __('tour_triangle_notice') ?><?php endif; ?>
+    </p>
+    <?php endif; ?>
+
     <?php if (empty($rounds)): ?>
     <p class="empty-state"><?= __('tour_rounds_none') ?></p>
     <?php else:
@@ -522,14 +558,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
         $pairings = getRoundPairings((int)$round['id']);
         $resultOptions = tournamentResults();
     ?>
-    <div class="tour-round-picker">
-        <?php foreach ($rounds as $r): ?>
-        <a href="<?= $base ?>&tab=rounds&round=<?= (int)$r['number'] ?>"
-           class="tour-round-chip <?= (int)$r['id'] === (int)$round['id'] ? 'active' : '' ?> <?= (int)$r['pending_count'] > 0 ? 'pending' : 'done' ?>">
-            <?= __('tour_round') ?> <?= (int)$r['number'] ?>
-        </a>
-        <?php endforeach; ?>
-    </div>
+    <?php /* round picker moved above, together with the "Genera turno" button */ ?>
 
     <div class="card">
         <div class="section-header">
@@ -559,7 +588,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                     </thead>
                     <tbody>
                         <?php foreach ($pairings as $g): ?>
-                        <tr class="<?= $g['result'] === null ? 'tour-pending' : '' ?>">
+                        <tr class="<?= $g['result'] === null ? 'tour-pending' : '' ?><?= $g['result'] === null && $launchBlocked && $g['black_player_id'] !== null ? ' tour-missing' : '' ?>">
                             <td><?= $g['black_player_id'] === null ? '' : (int)$g['board'] ?></td>
                             <td><?= pairingPlayerCell($g, 'white') ?></td>
                             <td class="center">
