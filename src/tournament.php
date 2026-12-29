@@ -617,6 +617,17 @@ function launchNextRound(array $tournament): int {
         $stmt->execute([$tournamentId, $nextNumber, $startsOn, $deadline, $maxPlayerId]);
         $roundId = (int)$db->lastInsertId();
 
+        // Absence is sticky: whoever is absent for this round stays absent for the
+        // next one too, until marked present again
+        $db->prepare("
+            INSERT INTO tournament_absences (tournament_id, player_id, round_number, created_at)
+            SELECT a.tournament_id, a.player_id, ?, CURRENT_TIMESTAMP
+            FROM tournament_absences a
+            WHERE a.tournament_id = ? AND a.round_number = ?
+              AND NOT EXISTS (SELECT 1 FROM tournament_absences b
+                              WHERE b.tournament_id = a.tournament_id AND b.player_id = a.player_id AND b.round_number = ?)
+        ")->execute([$nextNumber + 1, $tournamentId, $nextNumber, $nextNumber + 1]);
+
         $insert = $db->prepare("
             INSERT INTO tournament_pairings (tournament_id, round_id, board, white_player_id, black_player_id, result, result_at, notes)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -665,6 +676,12 @@ function cancelLastRound(array $tournament): void {
     try {
         $db->prepare("DELETE FROM tournament_pairings WHERE round_id = ?")->execute([(int)$last['id']]);
         $db->prepare("DELETE FROM tournament_rounds WHERE id = ?")->execute([(int)$last['id']]);
+
+        // The cancelled round becomes the "next" one again: it takes the current
+        // (sticky) absences, which were carried to the round after it
+        $n = (int)$last['number'];
+        $db->prepare("DELETE FROM tournament_absences WHERE tournament_id = ? AND round_number = ?")->execute([$tournamentId, $n]);
+        $db->prepare("UPDATE tournament_absences SET round_number = ? WHERE tournament_id = ? AND round_number = ?")->execute([$n, $tournamentId, $n + 1]);
 
         // Re-open the previous round, or go back to registration
         $prev = getLastRound($tournamentId);

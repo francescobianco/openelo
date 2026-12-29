@@ -130,6 +130,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $last = getLastRound($tournamentId);
                 $next = $last ? (int)$last['number'] + 1 : 1;
                 setPlayerAbsence($tournamentId, (int)($_POST['player_id'] ?? 0), $next, !empty($_POST['absent']));
+                if ($isAjax) {
+                    $absentNow = getRoundAbsences($tournamentId, $next);
+                    manageJson([
+                        'ok' => true,
+                        'absent' => !empty($_POST['absent']),
+                        'message' => !empty($_POST['absent']) ? sprintf(__('tour_absence_set'), $next) : sprintf(__('tour_absence_cleared'), $next),
+                        'label_on' => '✓ ' . __('tour_available_one'),
+                        'label_off' => '✕ ' . __('tour_absent'),
+                        'absent_count' => count($absentNow),
+                    ]);
+                }
                 setFlash('success', !empty($_POST['absent']) ? sprintf(__('tour_absence_set'), $next) : sprintf(__('tour_absence_cleared'), $next));
                 redirectTo($base . '&tab=players');
 
@@ -439,7 +450,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                             <input type="hidden" name="action" value="toggle_absence">
                             <input type="hidden" name="player_id" value="<?= (int)$p['id'] ?>">
                             <input type="hidden" name="absent" value="<?= $isAbsent ? '' : '1' ?>">
-                            <button type="submit" class="tour-avail <?= $isAbsent ? 'off' : 'on' ?>" title="<?= __('tour_toggle_availability') ?>">
+                            <button type="submit" class="tour-avail <?= $isAbsent ? 'off' : 'on' ?>" title="<?= __('tour_toggle_availability') ?>" onclick="return tourToggleAbsence(event, this)">
                                 <?= $isAbsent ? '✕ ' . __('tour_absent') : '✓ ' . __('tour_available_one') ?>
                             </button>
                         </form>
@@ -467,6 +478,39 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     </div>
     <?php endif; ?>
 
+    <script>
+    // Present / absent without reloading the page. Absence is sticky: it lasts until marked present.
+    function tourToggleAbsence(ev, btn) {
+        if (!window.fetch || !window.FormData) return true;
+        ev.preventDefault();
+        var form = btn.form, data = new FormData(form);
+        data.append('ajax', '1');
+        btn.disabled = true;
+        fetch(form.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                btn.disabled = false;
+                if (!res.ok) { tourToast(res.error || 'Errore', true); return; }
+                btn.classList.toggle('off', res.absent);
+                btn.classList.toggle('on', !res.absent);
+                btn.textContent = res.absent ? res.label_off : res.label_on;
+                form.querySelector('[name=absent]').value = res.absent ? '' : '1';
+                tourToast(res.message, false);
+            })
+            .catch(function () { btn.disabled = false; tourToast('<?= htmlspecialchars(__('tour_save_failed'), ENT_QUOTES) ?>', true); });
+        return false;
+    }
+    if (typeof tourToast !== 'function') {
+        window.tourToast = function (msg, isError) {
+            var t = document.getElementById('tour-toast');
+            if (!t) { t = document.createElement('div'); t.id = 'tour-toast'; document.body.appendChild(t); }
+            t.textContent = msg;
+            t.className = 'tour-toast show' + (isError ? ' error' : '');
+            clearTimeout(t._h);
+            t._h = setTimeout(function () { t.className = 'tour-toast' + (isError ? ' error' : ''); }, 2200);
+        };
+    }
+    </script>
     <?php endif; /* end players tab */ ?>
 
     <?php if ($tab === 'add' && $canAddPlayers): ?>
