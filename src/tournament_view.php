@@ -118,7 +118,7 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
                     <th class="num tour-round-col"><?= (int)$r['number'] ?></th>
                     <?php endforeach; ?>
                     <?php if ($isDynamic): ?>
-                    <th class="num" title="<?= htmlspecialchars(sprintf(__('tour_best_n_title'), $counted)) ?>"><?= sprintf(__('tour_best_n'), $counted) ?></th>
+                    <th class="num" title="<?= htmlspecialchars(sprintf(__('tour_best_n_title'), $counted)) ?>"><?= __('tour_best_col') ?></th>
                     <th class="num"><?= __('tour_games') ?></th>
                     <th class="num"><?= __('tour_total') ?></th>
                     <th class="num"><?= __('tour_average') ?></th>
