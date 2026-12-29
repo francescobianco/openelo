@@ -59,7 +59,18 @@ gioco.
   default 4): vittoria 1, patta ½, sconfitta 0, massimo N punti
 * chi gioca di più non può superare il massimo degli altri, ma ha più
   occasioni: il doppio turno del penultimo è una **funzione di recupero**
-* spareggi **provvisori**: media punti per partita (la qualità), poi vittorie
+* **quali partite compongono il BEST**: i punteggi più alti; a parità di
+  punteggio (es. più vittorie di quante ne contino) si scelgono le partite
+  contro gli avversari con il BEST più alto, poi con più punti totali, poi la
+  più vecchia. Vale anche per patte e sconfitte
+* **spareggi**, calcolati sulle stesse N partite:
+  1. **Buchholz**: somma dei BEST degli avversari di quelle partite
+  2. **progressive score**: progressivo dei punti di quelle partite in ordine
+     di turno, sommato (es. 1, 1, ½, 1 → 1 + 2 + 2½ + 3½ = 9)
+* tutto è **descrivibile**: nella pagella del giocatore (clic sul nome in
+  classifica) si vedono le partite contate (★) e il calcolo di BEST, Buchholz
+  e progressive
+* (spareggi provvisori, superati: media punti per partita, poi vittorie)
 
 ### 2.4 Riorganizzazione di un turno avviato
 
@@ -196,6 +207,7 @@ L'inserimento da parte dei giocatori resta un'ipotesi futura (roadmap).
 
 * svizzero: Buchholz Cut 1, Buchholz, Sonneborn-Berger, vittorie
 * girone: Sonneborn-Berger, vittorie
+* dinamico: Buchholz e progressive score sulle partite del BEST (vedi §2.3)
 
 ### Motori di abbinamento esterni (roadmap)
 

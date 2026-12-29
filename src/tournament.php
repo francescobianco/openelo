@@ -1166,6 +1166,9 @@ function computeStandings(int $tournamentId, ?string $system = null): array {
             'opponents' => [], // [opponentId, myScore]
             'buchholz' => 0.0, 'buchholz_cut1' => 0.0, 'sonneborn' => 0.0, 'rank' => 0,
             'scores' => [], 'best' => 0.0, 'average' => 0.0, 'counted' => 0,
+            // Dynamic system: every game with an opponent, the N games that make
+            // up BEST, and the two tie-breaks computed on those same games
+            'results' => [], 'best_games' => [], 'bu_best' => 0.0, 'progressive' => 0.0,
         ];
     }
 
@@ -1186,6 +1189,9 @@ function computeStandings(int $tournamentId, ?string $system = null): array {
         $rows[$b]['points'] += $scores[1];
         $rows[$w]['opponents'][] = [$b, $scores[0]];
         $rows[$b]['opponents'][] = [$w, $scores[1]];
+        $rn = (int)$g['round_number'];
+        $rows[$w]['results'][] = ['opp' => $b, 'score' => (float)$scores[0], 'round' => $rn, 'result' => $g['result'], 'colour' => 'W'];
+        $rows[$b]['results'][] = ['opp' => $w, 'score' => (float)$scores[1], 'round' => $rn, 'result' => $g['result'], 'colour' => 'B'];
 
         $played = !in_array($g['result'], ['+-', '-+', '0-0'], true);
         foreach ([[$w, $scores[0]], [$b, $scores[1]]] as [$id, $s]) {
@@ -1230,9 +1236,39 @@ function computeStandings(int $tournamentId, ?string $system = null): array {
     }
     unset($row);
 
+    // Dynamic system: which N games make up BEST, and the tie-breaks on them.
+    //  - BEST: the N highest scores (the most points possible)
+    //  - among games with the same score, the ones against the strongest
+    //    opponents count (opponent's BEST, then opponent's total, then earlier round)
+    //  - Buchholz: sum of the BEST of the opponents of those N games
+    //  - Progressive score: running total of those N games in round order, summed
+    foreach ($rows as &$row) {
+        $games = $row['results'];
+        foreach ($games as &$g) {
+            $g['opp_best']   = (float)$rows[$g['opp']]['best'];
+            $g['opp_points'] = (float)$rows[$g['opp']]['points'];
+        }
+        unset($g);
+        usort($games, fn($a, $b) => [$b['score'], $b['opp_best'], $b['opp_points'], $a['round']]
+                                <=> [$a['score'], $a['opp_best'], $a['opp_points'], $b['round']]);
+        $chosen = array_slice($games, 0, $countedResults);
+        usort($chosen, fn($a, $b) => $a['round'] <=> $b['round']);
+        $running = 0.0; $progressive = 0.0; $bu = 0.0;
+        foreach ($chosen as $g) {
+            $running += $g['score'];
+            $progressive += $running;
+            $bu += $g['opp_best'];
+        }
+        $row['best_games']  = $chosen;
+        $row['bu_best']     = $bu;
+        $row['progressive'] = $progressive;
+    }
+    unset($row);
+
     if ($system === 'dynamic') {
-        // Provisional tie-breaks: quality (average per game), then wins
-        $key = fn($r) => [$r['best'], $r['average'], $r['wins']];
+        // Tie-breaks: Buchholz, then progressive score, both on the BEST games
+        // (was, provisional: average per game, then wins)
+        $key = fn($r) => [$r['best'], $r['bu_best'], $r['progressive']];
     } elseif ($system === 'round_robin') {
         $key = fn($r) => [$r['points'], $r['sonneborn'], $r['wins']];
     } else {

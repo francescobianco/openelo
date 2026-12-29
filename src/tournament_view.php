@@ -119,9 +119,13 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
                     <?php endforeach; ?>
                     <?php if ($isDynamic): ?>
                     <th class="num" title="<?= htmlspecialchars(sprintf(__('tour_best_n_title'), $counted)) ?>"><?= __('tour_best_col') ?></th>
+                    <th class="num" title="<?= htmlspecialchars(__('tour_bu_best_title')) ?>"><?= __('tour_buchholz') ?></th>
+                    <th class="num" title="<?= htmlspecialchars(__('tour_progressive_title')) ?>"><?= __('tour_progressive') ?></th>
                     <th class="num"><?= __('tour_games') ?></th>
                     <th class="num"><?= __('tour_total') ?></th>
+                    <?php /* average: no longer a tie-break
                     <th class="num"><?= __('tour_average') ?></th>
+                    */ ?>
                     <?php else: ?>
                     <th class="num"><?= __('tour_points') ?></th>
                     <?php if (!$isRR): ?>
@@ -169,9 +173,13 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
                     <?php endforeach; ?>
                     <?php if ($isDynamic): ?>
                     <td class="num"><strong class="tour-points"><?= formatPoints((float)$row['best']) ?></strong></td>
+                    <td class="num"><?= formatPoints((float)$row['bu_best']) ?></td>
+                    <td class="num"><?= formatPoints((float)$row['progressive']) ?></td>
                     <td class="num"><?= count($row['scores']) ?></td>
                     <td class="num"><?= formatPoints((float)$row['points']) ?></td>
+                    <?php /* average: no longer a tie-break
                     <td class="num"><?= count($row['scores']) ? rtrim(rtrim(number_format((float)$row['average'], 2, ',', ''), '0'), ',') : '' ?></td>
+                    */ ?>
                     <?php else: ?>
                     <td class="num"><strong class="tour-points"><?= formatPoints((float)$row['points']) ?></strong></td>
                     <?php if (!$isRR): ?>

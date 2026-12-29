@@ -16,7 +16,7 @@ torneo in corso dal turno successivo, riorganizzazione del turno avviato).
 - [x] API JSON con chiavi personali (mostrate una volta) e interruttore per utente
 - [x] Amministratori del torneo (invito via email, tutto tranne eliminare e nominare)
 - [ ] Trasferire la proprietà del torneo a un amministratore
-- [ ] Definire gli spareggi definitivi (oggi provvisori: media punti, vittorie)
+- [x] Spareggi del formato dinamico: Buchholz e progressive score sulle partite del BEST
 - [ ] Regole di dettaglio sui colori (es. evitare tre volte lo stesso colore)
 - [ ] Durata della stagione / numero massimo di turni (oggi aperto)
 - [ ] Decidere se i forfait contano tra i migliori N ("nessun punto senza giocare")

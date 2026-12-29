@@ -125,13 +125,13 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
             // games in round order, with an index to flag the best N (dynamic)
             $games = [];
             foreach ($grid as $rn => $cells) foreach ($cells as $cell) $games[] = $cell + ['round' => (int)$rn];
+            // The games that make up BEST (chosen by computeStandings), keyed round:opponent
             $countedIdx = [];
             if ($isDynamic) {
-                $scored = array_filter($games, fn($g) => $g['score'] !== null && $g['opp'] !== null);
-                uasort($scored, fn($a, $b) => $b['score'] <=> $a['score'] ?: $a['round'] <=> $b['round']);
-                // mark the counted games only when some are left out (otherwise every game counts)
-                if (count($scored) > $counted) {
-                    $countedIdx = array_flip(array_slice(array_keys($scored), 0, $counted));
+                $chosenKeys = [];
+                foreach ($me['best_games'] as $bg) $chosenKeys[$bg['round'] . ':' . $bg['opp']] = true;
+                foreach ($games as $i => $g) {
+                    if ($g['opp'] !== null && isset($chosenKeys[$g['round'] . ':' . $g['opp']])) $countedIdx[$i] = true;
                 }
             }
             $mainPoints = $isDynamic ? (float)$me['best'] : (float)$me['points'];
@@ -163,6 +163,37 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                 <?php endif; ?>
             </div>
 
+            <?php if ($isDynamic && !empty($me['best_games'])):
+                // How BEST and the tie-breaks are made up, game by game
+                $bg = $me['best_games'];
+                $running = 0.0; $steps = [];
+                foreach ($bg as $g) { $running += $g['score']; $steps[] = formatPoints($running); }
+            ?>
+            <div class="tour-breakdown">
+                <div class="tour-breakdown-row">
+                    <span class="tour-breakdown-label">★ <?= __('tour_best_col') ?></span>
+                    <span class="tour-breakdown-calc">
+                        <?php foreach ($bg as $i => $g): ?><?= $i ? ' + ' : '' ?><span title="<?= __('tour_round') ?> <?= $g['round'] ?> · <?= htmlspecialchars(playerName($byId[$g['opp']])) ?>"><?= formatPoints($g['score']) ?></span><?php endforeach; ?>
+                        = <strong><?= formatPoints((float)$me['best']) ?></strong>
+                    </span>
+                    <span class="tour-muted tour-breakdown-hint"><?= __('tour_round') ?> <?= implode(', ', array_map(fn($g) => $g['round'], $bg)) ?></span>
+                </div>
+                <div class="tour-breakdown-row">
+                    <span class="tour-breakdown-label"><?= __('tour_buchholz') ?></span>
+                    <span class="tour-breakdown-calc">
+                        <?php foreach ($bg as $i => $g): ?><?= $i ? ' + ' : '' ?><span title="<?= htmlspecialchars(playerName($byId[$g['opp']])) ?>"><?= formatPoints($g['opp_best']) ?></span><?php endforeach; ?>
+                        = <strong><?= formatPoints((float)$me['bu_best']) ?></strong>
+                    </span>
+                    <span class="tour-muted tour-breakdown-hint"><?= __('tour_bu_best_title') ?></span>
+                </div>
+                <div class="tour-breakdown-row">
+                    <span class="tour-breakdown-label"><?= __('tour_progressive') ?></span>
+                    <span class="tour-breakdown-calc"><?= implode(' + ', $steps) ?> = <strong><?= formatPoints((float)$me['progressive']) ?></strong></span>
+                    <span class="tour-muted tour-breakdown-hint"><?= __('tour_progressive_title') ?></span>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <?php if (empty($games) && empty($absences)): ?>
             <p class="empty-state"><?= __('tour_report_no_games') ?></p>
             <?php else: ?>
@@ -174,6 +205,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                             <th><?= __('tour_colour') ?></th>
                             <th><?= __('tour_opponent') ?></th>
                             <th class="num"><?= __('tour_player_rating') ?></th>
+                            <?php if ($isDynamic): ?><th class="num" title="<?= htmlspecialchars(__('tour_opp_best_title')) ?>"><?= __('tour_best_col') ?></th><?php endif; ?>
                             <th class="center"><?= __('tour_result') ?></th>
                             <th class="num"><?= __('tour_points') ?></th>
                         </tr>
@@ -189,14 +221,14 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                         <?php if ($g === null): ?>
                         <tr class="tour-report-absent">
                             <td><?= $line['round'] ?></td>
-                            <td colspan="5" class="tour-muted"><?= __('tour_absent') ?></td>
+                            <td colspan="<?= $isDynamic ? 6 : 5 ?>" class="tour-muted"><?= __('tour_absent') ?></td>
                         </tr>
                         <?php elseif ($g['opp'] === null): ?>
                         <tr>
                             <td><?= $line['round'] ?></td>
                             <td></td>
                             <td class="tour-muted"><?= __('tour_bye') ?></td>
-                            <td></td><td></td>
+                            <td></td><td></td><?php if ($isDynamic): ?><td></td><?php endif; ?>
                             <td class="num"><?= $g['score'] !== null ? formatPoints((float)$g['score']) : '' ?></td>
                         </tr>
                         <?php else: $opp = $byId[$g['opp']] ?? null;
@@ -211,6 +243,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                                 <?php endif; ?>
                             </td>
                             <td class="num"><?= $opp && $opp['rating'] ? (int)$opp['rating'] : '' ?></td>
+                            <?php if ($isDynamic): ?><td class="num"><?= $opp ? formatPoints((float)$opp['best']) : '' ?></td><?php endif; ?>
                             <td class="center"><span class="tour-outcome tour-outcome-<?= $outcome ?>"><?= $g['result'] === null ? __('tour_to_play') : htmlspecialchars(tournamentResults()[$g['result']] ?? $g['result']) ?></span></td>
                             <td class="num"><?= $g['score'] !== null ? formatPoints((float)$g['score']) : '' ?><?= isset($countedIdx[$line['i']]) ? ' <span class="tour-counted-mark" title="' . htmlspecialchars(sprintf(__('tour_best_n_title'), $counted)) . '">★</span>' : '' ?></td>
                         </tr>
@@ -220,7 +253,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                 </table>
             </div>
             <?php if ($countedIdx): ?>
-            <p class="tour-muted tour-note">★ <?= sprintf(__('tour_best_n_title'), $counted) ?></p>
+            <p class="tour-muted tour-note">★ <?= sprintf(__('tour_best_rule'), $counted) ?></p>
             <?php endif; ?>
             <?php endif; ?>
         </div>

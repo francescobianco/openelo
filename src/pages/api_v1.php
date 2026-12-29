@@ -129,6 +129,9 @@ try {
                 'average' => (float)$r['average'], 'wins' => (int)$r['wins'],
                 'buchholz' => (float)$r['buchholz'], 'buchholz_cut1' => (float)$r['buchholz_cut1'],
                 'sonneborn' => (float)$r['sonneborn'], 'status' => $r['status'],
+                // dynamic system: tie-breaks on the BEST games, and which games they are
+                'buchholz_best' => (float)$r['bu_best'], 'progressive' => (float)$r['progressive'],
+                'best_games' => array_map(fn($g) => ['round' => $g['round'], 'opponent_id' => $g['opp'], 'score' => $g['score'], 'opponent_best' => $g['opp_best']], $r['best_games']),
             ], computeStandings((int)$t['id'], $t['system'])));
 
         case 'pairings':
