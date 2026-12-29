@@ -599,6 +599,15 @@ $translations = [
         'tour_delete_final_confirm' => 'Delete this tournament for good? It will disappear from the archive.',
         'tour_deleted_final' => 'Tournament deleted.',
 
+        // Tournament card
+        'tour_system_short_dynamic' => 'Open Swiss',
+        'tour_system_short_swiss' => 'Swiss',
+        'tour_system_short_round_robin' => 'Round robin',
+        'tour_card_round_every' => '1 round every %d days',
+        'tour_card_rounds_total' => '%d rounds',
+        'tour_card_starts' => 'Starts on',
+        'tour_card_not_started' => 'Not started yet',
+
         // Footer
         'footer_text' => 'is open source software.',
         'footer_github' => 'View on GitHub',
@@ -1198,6 +1207,15 @@ $translations = [
         'tour_delete_final' => 'Elimina definitivamente',
         'tour_delete_final_confirm' => 'Eliminare definitivamente questo torneo? Sparirà anche dall\'archivio.',
         'tour_deleted_final' => 'Torneo eliminato.',
+
+        // Card torneo
+        'tour_system_short_dynamic' => 'Svizzero aperto',
+        'tour_system_short_swiss' => 'Svizzero',
+        'tour_system_short_round_robin' => 'Girone',
+        'tour_card_round_every' => '1 turno ogni %d giorni',
+        'tour_card_rounds_total' => '%d turni',
+        'tour_card_starts' => 'Inizio',
+        'tour_card_not_started' => 'Non ancora iniziato',
 
         // Footer
         'footer_text' => 'è un software open source.',

@@ -17,41 +17,70 @@ function tournamentStatusBadge(string $status): string {
 /**
  * A tournament card for grids (dashboard, my tournaments, public listing).
  * $manage = true links to the organizer area, otherwise to the public page.
+ *
+ * Layout: status + system pill, title, organizer (public), a small grid of
+ * facts with icons, and a footer that changes with the status (start date,
+ * round progress, finished).
  */
 function tournamentCard(array $t, bool $manage = false): string {
-    $id = (int)$t['id'];
-    $href = $manage ? "?page=tournament_manage&id={$id}" : "?page=tournament&id={$id}";
-    $total = tournamentTotalRounds($t, (int)($t['player_count'] ?? 0));
+    $id      = (int)$t['id'];
+    $href    = $manage ? "?page=tournament_manage&id={$id}" : "?page=tournament&id={$id}";
+    $players = (int)($t['player_count'] ?? 0);
+    $total   = tournamentTotalRounds($t, $players);
     $current = (int)($t['current_round'] ?? 0);
-    $modes = tournamentModes();
-    $systems = tournamentSystems();
+    $modes   = tournamentModes();
+    $system  = $t['system'];
+    $where   = ($modes[$t['mode']] ?? $t['mode']) . (!empty($t['online_platform']) ? ' · ' . $t['online_platform'] : '');
+    $organizer = !$manage && !empty($t['organizer_first_name'])
+        ? trim(($t['organizer_school'] ?: '') ?: ($t['organizer_first_name'] . ' ' . $t['organizer_last_name']))
+        : null;
 
     ob_start(); ?>
     <a href="<?= $href ?>" class="circuit-card-link">
         <div class="circuit-card tour-card tour-card-<?= htmlspecialchars($t['status']) ?>">
-            <h3>
-                <?= htmlspecialchars($t['name']) ?>
-                <?= tournamentStatusBadge($t['status']) ?>
-                <?php if (($t['role'] ?? '') === 'admin'): ?><span class="badge badge-pending"><?= __('tadm_role_admin') ?></span><?php endif; ?>
-            </h3>
-            <div class="circuit-meta">
-                <span><?= htmlspecialchars($systems[$t['system']] ?? $t['system']) ?></span>
-                <span><?= htmlspecialchars($modes[$t['mode']] ?? $t['mode']) ?></span>
-                <span><?= (int)($t['player_count'] ?? 0) ?> <?= __('tour_tab_players') ?></span>
+            <div class="tc-top">
+                <span class="tc-system tc-system-<?= htmlspecialchars($system) ?>"><?= htmlspecialchars(__('tour_system_short_' . $system)) ?></span>
+                <span class="tc-badges">
+                    <?php if (($t['role'] ?? '') === 'admin'): ?><span class="badge badge-pending"><?= __('tadm_role_admin') ?></span><?php endif; ?>
+                    <?= tournamentStatusBadge($t['status']) ?>
+                </span>
             </div>
-            <?php if ($t['status'] !== 'registration' && $total > 0): ?>
-            <div class="tour-progress" title="<?= __('tour_round') ?> <?= $current ?> <?= __('tour_round_of') ?> <?= $total ?>">
-                <div class="tour-progress-bar" style="width: <?= min(100, (int)round($current / $total * 100)) ?>%"></div>
+
+            <h3 class="tc-title"><?= htmlspecialchars($t['name']) ?></h3>
+            <?php if ($organizer): ?>
+            <div class="tc-org"><?= __('tour_organized_by') ?> <strong><?= htmlspecialchars($organizer) ?></strong></div>
+            <?php endif; ?>
+
+            <ul class="tc-facts">
+                <li><span class="tc-ico" aria-hidden="true">👥</span><span><strong><?= $players ?></strong> <?= mb_strtolower(__('tour_tab_players')) ?></span></li>
+                <li><span class="tc-ico" aria-hidden="true">🗓</span><span><?= sprintf(__('tour_card_round_every'), (int)$t['round_days']) ?></span></li>
+                <li><span class="tc-ico" aria-hidden="true">📍</span><span><?= htmlspecialchars($where) ?></span></li>
+                <?php if (!empty($t['time_control'])): ?>
+                <li><span class="tc-ico" aria-hidden="true">⏱</span><span><?= htmlspecialchars($t['time_control']) ?></span></li>
+                <?php endif; ?>
+                <?php if ($system === 'dynamic'): ?>
+                <li><span class="tc-ico" aria-hidden="true">🏅</span><span><?= sprintf(__('tour_best_n_title'), (int)($t['counted_results'] ?? 4)) ?></span></li>
+                <?php elseif ($total > 0): ?>
+                <li><span class="tc-ico" aria-hidden="true">🔢</span><span><?= sprintf(__('tour_card_rounds_total'), $total) ?></span></li>
+                <?php endif; ?>
+            </ul>
+
+            <div class="tc-foot">
+                <?php if ($t['status'] === 'registration'): ?>
+                    <span class="tc-foot-label"><?= !empty($t['start_date']) ? __('tour_card_starts') : __('tour_card_not_started') ?></span>
+                    <?php if (!empty($t['start_date'])): ?><strong><?= tournamentDate($t['start_date']) ?></strong><?php endif; ?>
+                <?php elseif ($t['status'] === 'finished'): ?>
+                    <span class="tc-foot-label">🏆 <?= __('tour_status_finished') ?></span>
+                    <strong><?= $current ?> <?= mb_strtolower(__('tour_tab_rounds')) ?></strong>
+                <?php else: ?>
+                    <span class="tc-foot-label"><?= __('tour_round') ?> <strong><?= $current ?></strong><?= $total > 0 ? ' ' . __('tour_round_of') . ' ' . $total : '' ?></span>
+                    <?php if ($total > 0): ?>
+                    <div class="tour-progress tc-progress"><div class="tour-progress-bar" style="width: <?= min(100, (int)round($current / $total * 100)) ?>%"></div></div>
+                    <?php else: ?>
+                    <span class="tc-foot-label"><?= __('tour_entries_open') ?></span>
+                    <?php endif; ?>
+                <?php endif; ?>
             </div>
-            <div class="circuit-date"><?= __('tour_round') ?> <?= $current ?> <?= __('tour_round_of') ?> <?= $total ?></div>
-            <?php elseif ($t['status'] !== 'registration' && $current > 0): ?>
-            <div class="circuit-date"><?= __('tour_round') ?> <?= $current ?> · <?= __('tour_open_ended') ?></div>
-            <?php elseif (!empty($t['start_date'])): ?>
-            <div class="circuit-date"><?= __('tour_start_date') ?>: <?= tournamentDate($t['start_date']) ?></div>
-            <?php endif; ?>
-            <?php if (!$manage && !empty($t['organizer_first_name'])): ?>
-            <div class="circuit-date"><?= __('tour_organized_by') ?> <?= htmlspecialchars(trim(($t['organizer_school'] ?: '') ?: ($t['organizer_first_name'] . ' ' . $t['organizer_last_name']))) ?></div>
-            <?php endif; ?>
         </div>
     </a>
     <?php
