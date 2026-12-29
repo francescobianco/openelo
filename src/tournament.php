@@ -252,6 +252,68 @@ function getAvailablePlayers(int $tournamentId, int $roundNumber): array {
     ));
 }
 
+/**
+ * Create a tournament from a validated form (see tournamentFormFromPost()).
+ */
+function createTournament(int $organizerId, array $form): int {
+    $db = Database::get();
+    $stmt = $db->prepare("
+        INSERT INTO tournaments (organizer_id, name, description, location, mode, online_platform, system,
+            rounds_planned, round_days, time_control, start_date, status, is_public, counted_results, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registration', ?, ?, CURRENT_TIMESTAMP)
+    ");
+    $stmt->execute([
+        $organizerId,
+        $form['name'],
+        $form['description'] ?: null,
+        $form['location'] ?: null,
+        $form['mode'],
+        $form['online_platform'] ?: null,
+        $form['system'],
+        (int)$form['rounds_planned'],
+        (int)$form['round_days'],
+        $form['time_control'] ?: null,
+        $form['start_date'] ?: null,
+        (int)$form['is_public'],
+        (int)$form['counted_results'],
+    ]);
+    return (int)$db->lastInsertId();
+}
+
+/**
+ * Update a tournament from a validated form. The system is locked once the
+ * tournament has started.
+ */
+function updateTournament(array $tournament, array $form): void {
+    if ($tournament['status'] !== 'registration') {
+        $form['system'] = $tournament['system'];
+    }
+    $db = Database::get();
+    $stmt = $db->prepare("
+        UPDATE tournaments SET name = ?, description = ?, location = ?, mode = ?, online_platform = ?,
+            system = ?, rounds_planned = ?, round_days = ?, time_control = ?, start_date = ?, is_public = ?,
+            counted_results = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+    ");
+    $stmt->execute([
+        $form['name'], $form['description'] ?: null, $form['location'] ?: null, $form['mode'],
+        $form['online_platform'] ?: null, $form['system'], (int)$form['rounds_planned'],
+        (int)$form['round_days'], $form['time_control'] ?: null, $form['start_date'] ?: null,
+        (int)$form['is_public'], (int)$form['counted_results'], (int)$tournament['id'],
+    ]);
+}
+
+/**
+ * Soft delete (owner only): nothing is ever really removed.
+ */
+function deleteTournament(array $tournament): void {
+    if (($tournament['role'] ?? null) !== 'owner') {
+        throw new Exception(__('tadm_error_owner_only'), 403);
+    }
+    $db = Database::get();
+    $db->prepare("UPDATE tournaments SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([(int)$tournament['id']]);
+}
+
 // ── Players ──────────────────────────────────────────────────────────────────
 
 function getTournamentPlayers(int $tournamentId, bool $includeWithdrawn = true): array {

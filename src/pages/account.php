@@ -5,6 +5,7 @@
 
 require_once SRC_PATH . '/auth.php';
 require_once SRC_PATH . '/school.php';
+require_once SRC_PATH . '/api_keys.php';
 require_once SRC_PATH . '/utils.php';
 
 $instructor   = requireInstructor();
@@ -47,6 +48,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ?page=account');
                 exit;
 
+            // ── API access ─────────────────────────────────────────────
+            case 'api_toggle':
+                setApiEnabled($instructorId, !empty($_POST['enabled']));
+                setFlash('success', !empty($_POST['enabled']) ? __('api_enabled_msg') : __('api_disabled_msg'));
+                header('Location: ?page=account#api');
+                exit;
+
+            case 'api_create_key':
+                // The key is shown once, right after the redirect, then forgotten
+                $_SESSION['new_api_key'] = createApiKey($instructorId, (string)($_POST['name'] ?? ''));
+                header('Location: ?page=account#api');
+                exit;
+
+            case 'api_revoke_key':
+                revokeApiKey($instructorId, (int)($_POST['key_id'] ?? 0));
+                setFlash('success', __('api_key_revoked'));
+                header('Location: ?page=account#api');
+                exit;
+
             case 'change_password':
                 $current = (string)($_POST['current_password'] ?? '');
                 $new     = (string)($_POST['new_password'] ?? '');
@@ -73,6 +93,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $stats = getSchoolStats($instructorId);
 $flash = getFlash();
+$apiKeys   = getApiKeys($instructorId);
+$newApiKey = $_SESSION['new_api_key'] ?? null;
+unset($_SESSION['new_api_key']);
 ?>
 
 <div class="container">
@@ -180,4 +203,78 @@ $flash = getFlash();
             </div>
         </div>
     </div>
+
+    <!-- ── API access ─────────────────────────────────────────────── -->
+    <section class="create-section" id="api">
+        <div class="section-header">
+            <h2>🔑 <?= __('api_title') ?></h2>
+            <form method="POST" action="?page=account">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="api_toggle">
+                <input type="hidden" name="enabled" value="<?= apiEnabledFor($instructor) ? '' : '1' ?>">
+                <button type="submit" class="tour-avail <?= apiEnabledFor($instructor) ? 'on' : 'off' ?>">
+                    <?= apiEnabledFor($instructor) ? '✓ ' . __('api_on') : '✕ ' . __('api_off') ?>
+                </button>
+            </form>
+        </div>
+        <p class="tour-muted"><?= __('api_desc') ?></p>
+
+        <?php if ($newApiKey): ?>
+        <div class="alert alert-warning api-new-key">
+            <strong><?= __('api_key_created') ?></strong>
+            <code id="new-api-key"><?= htmlspecialchars($newApiKey) ?></code>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('new-api-key').textContent)"><?= __('api_copy') ?></button>
+        </div>
+        <?php endif; ?>
+
+        <?php if (!apiEnabledFor($instructor)): ?>
+        <p class="tour-muted"><?= __('api_off_note') ?></p>
+        <?php endif; ?>
+
+        <?php if (!empty($apiKeys)): ?>
+        <div class="table-container">
+            <table class="tour-table">
+                <thead>
+                    <tr>
+                        <th><?= __('api_key_name') ?></th>
+                        <th><?= __('api_key') ?></th>
+                        <th><?= __('api_created') ?></th>
+                        <th><?= __('api_last_used') ?></th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($apiKeys as $k): ?>
+                    <tr>
+                        <td><strong><?= htmlspecialchars($k['name']) ?></strong></td>
+                        <td><code><?= htmlspecialchars($k['key_prefix']) ?>…</code></td>
+                        <td><?= htmlspecialchars((string)$k['created_at']) ?></td>
+                        <td><?= $k['last_used_at'] ? htmlspecialchars($k['last_used_at']) : '—' ?></td>
+                        <td>
+                            <form method="POST" action="?page=account" onsubmit="return confirm('<?= htmlspecialchars(__('api_revoke_confirm'), ENT_QUOTES) ?>');">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="api_revoke_key">
+                                <input type="hidden" name="key_id" value="<?= (int)$k['id'] ?>">
+                                <button type="submit" class="btn btn-secondary btn-sm"><?= __('api_revoke') ?></button>
+                            </form>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+
+        <form method="POST" action="?page=account" class="api-create-form">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="api_create_key">
+            <div class="form-group">
+                <label for="api_key_name"><?= __('api_key_name') ?></label>
+                <input type="text" id="api_key_name" name="name" maxlength="100" placeholder="<?= htmlspecialchars(__('api_key_name_ph')) ?>">
+            </div>
+            <button type="submit" class="btn btn-primary"><?= __('api_create') ?></button>
+        </form>
+
+        <p class="tour-muted tour-note"><?= __('api_usage') ?><br><code>curl -H "Authorization: Bearer oe_…" "<?= htmlspecialchars(BASE_URL) ?>/?page=api_v1&amp;action=tournaments"</code></p>
+    </section>
 </div>

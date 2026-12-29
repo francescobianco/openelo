@@ -30,7 +30,7 @@ $page = $_GET['page'] ?? 'home';
 $tournamentPages = [
     'home', 'register', 'login', 'logout', 'verify', 'forgot_password', 'reset_password',
     'dashboard', 'account', 'tournaments', 'tournament_manage', 'tournament', 'explore',
-    'admin_invite',
+    'admin_invite', 'api_v1',
 ];
 
 // --- LEGACY: chess school platform (Aug 2026 mission) ---
@@ -59,6 +59,12 @@ if (!in_array($page, $validPages)) {
 // API returns JSON, handle separately
 if ($page === 'api') {
     require_once SRC_PATH . '/pages/api.php';
+    exit;
+}
+
+// Tournament JSON API (personal API keys, see src/pages/api_v1.php)
+if ($page === 'api_v1') {
+    require_once SRC_PATH . '/pages/api_v1.php';
     exit;
 }
 

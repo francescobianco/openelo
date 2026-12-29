@@ -13,6 +13,7 @@ Fatto: sistema `dynamic` (abbinamento tra vicini, triangolo al posto del bye,
 classifica sui migliori N risultati, indisponibilità per turno, iscrizioni a
 torneo in corso dal turno successivo, riorganizzazione del turno avviato).
 
+- [x] API JSON con chiavi personali (mostrate una volta) e interruttore per utente
 - [x] Amministratori del torneo (invito via email, tutto tranne eliminare e nominare)
 - [ ] Trasferire la proprietà del torneo a un amministratore
 - [ ] Definire gli spareggi definitivi (oggi provvisori: media punti, vittorie)

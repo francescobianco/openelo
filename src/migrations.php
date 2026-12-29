@@ -34,4 +34,7 @@ return [
     '20261206000001_create_tournaments',
     '20261229000001_dynamic_tournaments',
     '20261229000002_tournament_admins',
+
+    // --- API access (per-user switch + personal keys) ---
+    '20261229000003_api_keys',
 ];

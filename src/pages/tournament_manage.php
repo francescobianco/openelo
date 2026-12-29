@@ -165,22 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // ── Settings ───────────────────────────────────────────────
             case 'update_tournament':
-                $form = tournamentFormFromPost($_POST);
-                if ($tournament['status'] !== 'registration') {
-                    $form['system'] = $tournament['system']; // locked once started
-                }
-                $stmt = $db->prepare("
-                    UPDATE tournaments SET name = ?, description = ?, location = ?, mode = ?, online_platform = ?,
-                        system = ?, rounds_planned = ?, round_days = ?, time_control = ?, start_date = ?, is_public = ?,
-                        counted_results = ?, updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                ");
-                $stmt->execute([
-                    $form['name'], $form['description'] ?: null, $form['location'] ?: null, $form['mode'],
-                    $form['online_platform'] ?: null, $form['system'], (int)$form['rounds_planned'],
-                    (int)$form['round_days'], $form['time_control'] ?: null, $form['start_date'] ?: null,
-                    (int)$form['is_public'], (int)$form['counted_results'], $tournamentId,
-                ]);
+                updateTournament($tournament, tournamentFormFromPost($_POST));
                 setFlash('success', __('tour_updated'));
                 redirectTo($base . '&tab=settings');
 
@@ -198,12 +183,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectTo($base . '&tab=admins');
 
             case 'delete_tournament':
-                if (!$isOwner) {
-                    throw new Exception(__('tadm_error_owner_only'));
-                }
-                // Soft delete: nothing is ever really removed
-                $stmt = $db->prepare("UPDATE tournaments SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND organizer_id = ?");
-                $stmt->execute([$tournamentId, $organizerId]);
+                deleteTournament($tournament);
                 setFlash('success', __('tour_deleted'));
                 redirectTo('?page=tournaments');
         }

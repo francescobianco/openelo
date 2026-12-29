@@ -86,6 +86,40 @@ Reachable at `?page=home_school`, `?page=dashboard_school`, `?page=classes`,
 Reachable at `?page=home_rating`, `?page=circuits`, `?page=clubs`,
 `?page=players`, `?page=matches`, `?page=create`, `?page=submit`.
 
+## API
+
+JSON API for scripts and other apps: `?page=api_v1&action=<action>`.
+
+- **Personal keys**: created in *Account → API access*; shown **once** at
+  creation (only a SHA-256 hash is stored), revocable at any time.
+- **Per-user switch**: the API is off by default; a user with the API off
+  cannot operate through it, whatever keys they hold.
+- Auth header: `Authorization: Bearer oe_...` (or `X-Api-Key: oe_...`).
+- The API acts with the user's permissions (creator / administrator).
+
+| Action | Method | Params |
+|---|---|---|
+| `me`, `tournaments` | GET | |
+| `tournament`, `standings`, `admins` | GET | `id` |
+| `pairings` | GET | `id`, `round` (default: last) |
+| `tournament_create` | POST | name, system, mode, online_platform, location, time_control, description, round_days, rounds_planned, counted_results, start_date, is_public |
+| `tournament_update` | POST | `id` + any field above (partial) |
+| `tournament_finish`, `tournament_reopen` | POST | `id` |
+| `tournament_delete` | POST | `id` (creator only) |
+| `players_add` | POST | `id`, `players: [{first_name, last_name, rating, club, online_handle, email}]` |
+| `player_update`, `player_remove`, `player_reinstate` | POST | `id`, `player_id` (+ fields) |
+| `absence_set` | POST | `id`, `player_id`, `absent`, `round` (default: next) |
+| `round_launch`, `round_cancel` | POST | `id` |
+| `round_repair` | POST | `id`, `absent: [player_id...]` |
+| `results_set` | POST | `id`, `results: [{pairing_id, result, game_url}]` |
+| `admin_invite`, `admin_revoke` | POST | `id`, `email` / `admin_id` (creator only) |
+
+```bash
+curl -H "Authorization: Bearer $OPENELO_API_KEY" "$OPENELO_API_URL/?page=api_v1&action=tournaments"
+curl -X POST -H "Authorization: Bearer $OPENELO_API_KEY" -H "Content-Type: application/json" \
+     -d '{"name":"Open 2027","system":"dynamic"}' "$OPENELO_API_URL/?page=api_v1&action=tournament_create"
+```
+
 ## Configuration
 
 Copy `.env.example` to `.env` and configure:

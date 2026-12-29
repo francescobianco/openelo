@@ -56,7 +56,7 @@ function getTournamentAdmins(int $tournamentId): array {
  */
 function inviteTournamentAdmin(array $tournament, int $ownerId, string $email): string {
     if ($tournament['role'] !== 'owner') {
-        throw new Exception(__('tadm_error_owner_only'));
+        throw new Exception(__('tadm_error_owner_only'), 403);
     }
     $email = strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -87,7 +87,7 @@ function inviteTournamentAdmin(array $tournament, int $ownerId, string $email): 
 
 function revokeTournamentAdmin(array $tournament, int $adminRowId): void {
     if ($tournament['role'] !== 'owner') {
-        throw new Exception(__('tadm_error_owner_only'));
+        throw new Exception(__('tadm_error_owner_only'), 403);
     }
     $db = Database::get();
     $stmt = $db->prepare("UPDATE tournament_admins SET status = 'revoked', revoked_at = CURRENT_TIMESTAMP WHERE id = ? AND tournament_id = ?");

@@ -23,28 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creat
         checkCsrf();
         $form = tournamentFormFromPost($_POST);
 
-        $db = Database::get();
-        $stmt = $db->prepare("
-            INSERT INTO tournaments (organizer_id, name, description, location, mode, online_platform, system,
-                rounds_planned, round_days, time_control, start_date, status, is_public, counted_results, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'registration', ?, ?, CURRENT_TIMESTAMP)
-        ");
-        $stmt->execute([
-            $organizerId,
-            $form['name'],
-            $form['description'] ?: null,
-            $form['location'] ?: null,
-            $form['mode'],
-            $form['online_platform'] ?: null,
-            $form['system'],
-            (int)$form['rounds_planned'],
-            (int)$form['round_days'],
-            $form['time_control'] ?: null,
-            $form['start_date'] ?: null,
-            (int)$form['is_public'],
-            (int)$form['counted_results'],
-        ]);
-        $tournamentId = (int)$db->lastInsertId();
+        $tournamentId = createTournament($organizerId, $form);
 
         setFlash('success', __('tour_created'));
         header('Location: ?page=tournament_manage&id=' . $tournamentId . '&tab=players');
