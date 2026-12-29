@@ -2576,6 +2576,6 @@ button.tour-round-chip { font-family: inherit; font-size: inherit; cursor: point
 
 /* ── Doppio turno (triangolo): righe scure, giocatore in grassetto ───── */
 .tour-pairings tr.tour-double-row td,
-.tour-pairings tr.tour-double-row.tour-pending td { background: rgba(75, 45, 120, 0.16); }
-.tour-pairings tr.tour-double-row td:first-child { box-shadow: inset 4px 0 0 var(--brand-purple); }
+.tour-pairings tr.tour-double-row.tour-pending td { background: rgba(229, 164, 0, 0.24); } /* giallo delle partite da giocare, più scuro */
+.tour-pairings tr.tour-double-row td:first-child { box-shadow: inset 4px 0 0 #e5a400; }
 .tour-pairings td.tour-double-player { font-weight: 900; }
