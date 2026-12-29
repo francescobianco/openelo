@@ -456,6 +456,8 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                 <button type="submit" class="btn btn-primary"><?= __('tour_bulk_add') ?></button>
             </form>
 
+            <?php /* LEGACY (school mission): import a school class as tournament players.
+                    Hidden from the UI; the 'import_class' action is still handled above.
             <?php $schoolClasses = getClasses($organizerId, 'active'); ?>
             <?php if (!empty($schoolClasses)): ?>
             <form method="POST" action="<?= $base ?>&tab=players" style="margin-top: 1.5rem;">
@@ -473,6 +475,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                 <button type="submit" class="btn btn-secondary"><?= __('tour_import_class') ?></button>
             </form>
             <?php endif; ?>
+            */ ?>
         </div>
     </div>
     <?php endif; ?>
