@@ -288,19 +288,19 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
         <a href="<?= $base ?>&tab=add" class="tab <?= $tab === 'add' ? 'active' : '' ?>">＋ <?= __('tour_player_add') ?></a>
         <a href="<?= $base ?>&tab=bulk" class="tab <?= $tab === 'bulk' ? 'active' : '' ?>">📋 <?= __('tour_bulk_add') ?></a>
         <?php endif; ?>
-        <a href="<?= $base ?>&tab=rounds" class="tab <?= $tab === 'rounds' ? 'active' : '' ?>"><?= __('tour_tab_rounds') ?></a>
+        <a href="<?= $base ?>&tab=rounds" class="tab <?= $tab === 'rounds' ? 'active' : '' ?>"><?= __('tour_tab_rounds_manage') ?></a>
         <a href="<?= $base ?>&tab=standings" class="tab <?= $tab === 'standings' ? 'active' : '' ?>"><?= __('tour_tab_standings') ?></a>
         <a href="<?= $base ?>&tab=settings" class="tab <?= $tab === 'settings' ? 'active' : '' ?>"><?= __('tour_tab_settings') ?></a>
         <a href="<?= $base ?>&tab=admins" class="tab <?= $tab === 'admins' ? 'active' : '' ?>"><?= __('tadm_tab') ?></a>
     </div>
 
-    <?php // ── Next-step bar: only when there is an action to take (launch a round,
+    <?php // ── Next-step bar, only in the "Manage rounds" tab and only when there is an action to take (launch a round,
           //    finish the tournament). Pure notices (results still missing, too few
           //    players) are not shown: they distracted more than they helped. ──
     $bannerFinish = $lastRound && !$openEnded && (int)$lastRound['number'] >= $totalRounds
                     && (int)$lastRound['pending_count'] === 0;
     ?>
-    <?php if (!in_array($tab, ['settings', 'admins'], true) && $tournament['status'] !== 'finished' && ($canLaunch || $bannerFinish)): ?>
+    <?php if ($tab === 'rounds' && $tournament['status'] !== 'finished' && ($canLaunch || $bannerFinish)): ?>
     <div class="tour-next card">
         <?php if ($canLaunch): ?>
             <div>
