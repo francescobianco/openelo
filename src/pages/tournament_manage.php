@@ -675,7 +675,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             <table class="tour-table">
                 <thead>
                     <tr>
-                        <th><?= __('tour_player') ?></th>
+                        <th><?= __('form_name') ?></th>
                         <th><?= __('tour_player_email') ?></th>
                         <th><?= __('tadm_role') ?></th>
                         <?php if ($isOwner): ?><th><?= __('common_actions') ?></th><?php endif; ?>
@@ -714,11 +714,10 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                 </tbody>
             </table>
         </div>
-    </div>
 
     <?php if ($isOwner): ?>
-    <div class="create-section">
-        <h2><?= __('tadm_invite') ?></h2>
+        <div class="tadm-invite">
+        <h3><?= __('tadm_invite') ?></h3>
         <form method="POST" action="<?= $base ?>&tab=admins">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="invite_admin">
@@ -729,9 +728,10 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             </div>
             <button type="submit" class="btn btn-primary"><?= __('tadm_invite_submit') ?></button>
         </form>
-    </div>
+        </div>
     <?php else: ?>
-    <p class="tour-muted"><?= __('tadm_admin_note') ?></p>
+        <p class="tour-muted tadm-invite"><?= __('tadm_admin_note') ?></p>
     <?php endif; ?>
+    </div>
     <?php endif; ?>
 </div>
