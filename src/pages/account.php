@@ -275,6 +275,6 @@ unset($_SESSION['new_api_key']);
             <button type="submit" class="btn btn-primary"><?= __('api_create') ?></button>
         </form>
 
-        <p class="tour-muted tour-note"><?= __('api_usage') ?><br><code>curl -H "Authorization: Bearer oe_…" "<?= htmlspecialchars(BASE_URL) ?>/?page=api_v1&amp;action=tournaments"</code></p>
+        <p class="tour-muted tour-note"><?= __('api_usage') ?><br><code>curl -H "X-Api-Key: oe_…" "<?= htmlspecialchars(BASE_URL) ?>/?page=api_v1&amp;action=tournaments"</code></p>
     </section>
 </div>

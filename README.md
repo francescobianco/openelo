@@ -94,7 +94,8 @@ JSON API for scripts and other apps: `?page=api_v1&action=<action>`.
   creation (only a SHA-256 hash is stored), revocable at any time.
 - **Per-user switch**: the API is off by default; a user with the API off
   cannot operate through it, whatever keys they hold.
-- Auth header: `Authorization: Bearer oe_...` (or `X-Api-Key: oe_...`).
+- Auth header: **`X-Api-Key: oe_...`** (works everywhere). `Authorization: Bearer oe_...`
+  also works, but some shared hostings (including openelo.org) strip it.
 - The API acts with the user's permissions (creator / administrator).
 
 | Action | Method | Params |
@@ -115,8 +116,8 @@ JSON API for scripts and other apps: `?page=api_v1&action=<action>`.
 | `admin_invite`, `admin_revoke` | POST | `id`, `email` / `admin_id` (creator only) |
 
 ```bash
-curl -H "Authorization: Bearer $OPENELO_API_KEY" "$OPENELO_API_URL/?page=api_v1&action=tournaments"
-curl -X POST -H "Authorization: Bearer $OPENELO_API_KEY" -H "Content-Type: application/json" \
+curl -H "X-Api-Key: $OPENELO_API_KEY" "$OPENELO_API_URL/?page=api_v1&action=tournaments"
+curl -X POST -H "X-Api-Key: $OPENELO_API_KEY" -H "Content-Type: application/json" \
      -d '{"name":"Open 2027","system":"dynamic"}' "$OPENELO_API_URL/?page=api_v1&action=tournament_create"
 ```
 

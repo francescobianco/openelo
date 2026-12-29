@@ -75,7 +75,7 @@ function apiKeyFromRequest(): ?string {
  */
 function apiAuthenticate(?string $key): array {
     if (!$key) {
-        throw new Exception('Missing API key (Authorization: Bearer oe_... or X-Api-Key)', 401);
+        throw new Exception('Missing API key (X-Api-Key: oe_... or Authorization: Bearer oe_...)', 401);
     }
     $db = Database::get();
     $stmt = $db->prepare("
