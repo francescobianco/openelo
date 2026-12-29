@@ -82,6 +82,7 @@ try {
         'round_days' => (int)$t['round_days'], 'rounds_planned' => (int)$t['rounds_planned'],
         'counted_results' => (int)($t['counted_results'] ?? 4), 'start_date' => $t['start_date'],
         'is_public' => (bool)$t['is_public'], 'role' => $t['role'] ?? null,
+        'archived_at' => $t['archived_at'] ?? null,
         'public_url' => BASE_URL . '/?page=tournament&id=' . (int)$t['id'],
         'manage_url' => BASE_URL . '/?page=tournament_manage&id=' . (int)$t['id'],
     ];
@@ -94,8 +95,13 @@ try {
                    'last_name' => $user['last_name'], 'organization' => $user['school_name']]);
 
         case 'tournaments':
-            $own = array_map(fn($t) => $t + ['role' => 'owner'], getOrganizerTournaments($userId));
-            $all = array_merge($own, getAdministeredTournaments($userId));
+            if ($param('archived')) {
+                // Archived tournaments of this account (owner only)
+                $all = array_map(fn($t) => $t + ['role' => 'owner'], getArchivedTournaments($userId));
+            } else {
+                $own = array_map(fn($t) => $t + ['role' => 'owner'], getOrganizerTournaments($userId));
+                $all = array_merge($own, getAdministeredTournaments($userId));
+            }
             apiOk(array_map(fn($t) => $tournamentOut($t) + [
                 'player_count' => (int)$t['player_count'], 'current_round' => (int)$t['current_round'],
             ], $all));
@@ -164,8 +170,12 @@ try {
             apiOk($tournamentOut(getManagedTournament((int)$t['id'], $userId)));
 
         case 'tournament_delete':
-            deleteTournament($loadTournament());
-            apiOk(['deleted' => true]);
+            // First call: to the archive. On an archived tournament: deleted (soft).
+            apiOk(['outcome' => deleteTournament($loadTournament())]);
+
+        case 'tournament_restore':
+            restoreTournament($loadTournament());
+            apiOk(['restored' => true]);
 
         case 'tournament_finish':
             finishTournament($loadTournament());

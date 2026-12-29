@@ -14,7 +14,7 @@ $tournament   = $tournamentId ? getTournament($tournamentId) : null;
 // Owner or administrator: can see private tournaments and gets the "Manage" button
 $isOwner      = $tournament && tournamentRole($tournament, currentInstructorId()) !== null;
 
-if (!$tournament || (!(int)$tournament['is_public'] && !$isOwner)) {
+if (!$tournament || !empty($tournament['archived_at']) || (!(int)$tournament['is_public'] && !$isOwner)) {
     http_response_code(404);
     ?>
     <div class="container">

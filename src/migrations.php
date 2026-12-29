@@ -37,4 +37,5 @@ return [
 
     // --- API access (per-user switch + personal keys) ---
     '20261229000003_api_keys',
+    '20261229000004_tournament_archive',
 ];

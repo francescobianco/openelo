@@ -99,6 +99,13 @@ entra (`tournament_rounds.max_player_id`).
 
 I risultati li inseriscono creatore e amministratori; i giocatori no (per ora).
 
+### Archivio
+
+Eliminare un torneo lo sposta **in archivio** (`archived_at`): sparisce dalle
+liste e dalla pagina pubblica, gli amministratori non lo vedono più. Dall'archivio
+il creatore può **ripristinarlo** o **eliminarlo di nuovo** (`deleted_at`).
+Entrambi i passi sono soft delete: nel database non si cancella nulla.
+
 ---
 
 ---

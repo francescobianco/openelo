@@ -34,6 +34,8 @@ function getManagedTournament(int $tournamentId, int $userId): ?array {
     if (!$t) return null;
     $role = tournamentRole($t, $userId);
     if ($role === null) return null;
+    // Archived: only the owner sees it (to restore or delete it)
+    if (!empty($t['archived_at']) && $role !== 'owner') return null;
     $t['role'] = $role;
     return $t;
 }
@@ -122,7 +124,7 @@ function getPendingInvitesFor(array $user): array {
     $stmt = $db->prepare("
         SELECT a.*, t.name AS tournament_name, i.first_name AS inviter_first_name, i.last_name AS inviter_last_name
         FROM tournament_admins a
-        JOIN tournaments t ON t.id = a.tournament_id AND t.deleted_at IS NULL
+        JOIN tournaments t ON t.id = a.tournament_id AND t.deleted_at IS NULL AND t.archived_at IS NULL
         JOIN instructors i ON i.id = a.invited_by
         WHERE LOWER(a.email) = ? AND a.status = 'pending'
         ORDER BY a.created_at DESC
@@ -143,7 +145,7 @@ function getAdministeredTournaments(int $userId): array {
             (SELECT MAX(number) FROM tournament_rounds r WHERE r.tournament_id = t.id) AS current_round
         FROM tournaments t
         JOIN tournament_admins a ON a.tournament_id = t.id AND a.status = 'active' AND a.instructor_id = ?
-        WHERE t.deleted_at IS NULL
+        WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
         ORDER BY CASE t.status WHEN 'running' THEN 0 WHEN 'registration' THEN 1 ELSE 2 END, t.created_at DESC
     ");
     $stmt->execute([$userId]);

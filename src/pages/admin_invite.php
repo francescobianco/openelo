@@ -30,7 +30,7 @@ $db = Database::get();
 $stmt = $db->prepare("
     SELECT a.*, t.name AS tournament_name, i.first_name AS inviter_first_name, i.last_name AS inviter_last_name
     FROM tournament_admins a
-    JOIN tournaments t ON t.id = a.tournament_id AND t.deleted_at IS NULL
+    JOIN tournaments t ON t.id = a.tournament_id AND t.deleted_at IS NULL AND t.archived_at IS NULL
     JOIN instructors i ON i.id = a.invited_by
     WHERE a.token = ? AND a.status = 'pending'
 ");

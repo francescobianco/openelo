@@ -107,7 +107,7 @@ function getOrganizerTournaments(int $organizerId): array {
             (SELECT COUNT(*) FROM tournament_players p WHERE p.tournament_id = t.id AND p.status = 'active') AS player_count,
             (SELECT MAX(number) FROM tournament_rounds r WHERE r.tournament_id = t.id) AS current_round
         FROM tournaments t
-        WHERE t.organizer_id = ? AND t.deleted_at IS NULL
+        WHERE t.organizer_id = ? AND t.deleted_at IS NULL AND t.archived_at IS NULL
         ORDER BY CASE t.status WHEN 'running' THEN 0 WHEN 'registration' THEN 1 ELSE 2 END, t.created_at DESC
     ");
     $stmt->execute([$organizerId]);
@@ -125,7 +125,7 @@ function getPublicTournaments(int $limit = 12, ?string $status = null): array {
             (SELECT MAX(number) FROM tournament_rounds r WHERE r.tournament_id = t.id) AS current_round
         FROM tournaments t
         JOIN instructors i ON i.id = t.organizer_id
-        WHERE t.deleted_at IS NULL AND t.is_public = 1
+        WHERE t.deleted_at IS NULL AND t.archived_at IS NULL AND t.is_public = 1
     ";
     $params = [];
     if ($status !== null) {
@@ -166,14 +166,14 @@ function getOrganizerStats(int $organizerId): array {
         return (int)$stmt->fetchColumn();
     };
     return [
-        'running'  => $count("SELECT COUNT(*) FROM tournaments WHERE organizer_id = ? AND deleted_at IS NULL AND status = 'running'"),
-        'total'    => $count("SELECT COUNT(*) FROM tournaments WHERE organizer_id = ? AND deleted_at IS NULL"),
-        'players'  => $count("SELECT COUNT(*) FROM tournament_players p JOIN tournaments t ON t.id = p.tournament_id WHERE t.organizer_id = ? AND t.deleted_at IS NULL AND p.status = 'active'"),
+        'running'  => $count("SELECT COUNT(*) FROM tournaments WHERE organizer_id = ? AND deleted_at IS NULL AND archived_at IS NULL AND status = 'running'"),
+        'total'    => $count("SELECT COUNT(*) FROM tournaments WHERE organizer_id = ? AND deleted_at IS NULL AND archived_at IS NULL"),
+        'players'  => $count("SELECT COUNT(*) FROM tournament_players p JOIN tournaments t ON t.id = p.tournament_id WHERE t.organizer_id = ? AND t.deleted_at IS NULL AND t.archived_at IS NULL AND p.status = 'active'"),
         'pending'  => $count("
             SELECT COUNT(*) FROM tournament_pairings g
             JOIN tournament_rounds r ON r.id = g.round_id
             JOIN tournaments t ON t.id = g.tournament_id
-            WHERE t.organizer_id = ? AND t.deleted_at IS NULL AND t.status = 'running'
+            WHERE t.organizer_id = ? AND t.deleted_at IS NULL AND t.archived_at IS NULL AND t.status = 'running'
               AND r.status = 'open' AND g.result IS NULL"),
     ];
 }
@@ -304,14 +304,50 @@ function updateTournament(array $tournament, array $form): void {
 }
 
 /**
- * Soft delete (owner only): nothing is ever really removed.
+ * Delete (owner only), in two soft steps:
+ *  - an active tournament goes to the archive (archived_at), returns 'archived'
+ *  - an archived tournament is deleted (deleted_at), returns 'deleted'
+ * Nothing is ever really removed from the database.
  */
-function deleteTournament(array $tournament): void {
+function deleteTournament(array $tournament): string {
     if (($tournament['role'] ?? null) !== 'owner') {
         throw new Exception(__('tadm_error_owner_only'), 403);
     }
     $db = Database::get();
+    if (empty($tournament['archived_at'])) {
+        $db->prepare("UPDATE tournaments SET archived_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([(int)$tournament['id']]);
+        return 'archived';
+    }
     $db->prepare("UPDATE tournaments SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?")->execute([(int)$tournament['id']]);
+    return 'deleted';
+}
+
+/**
+ * Bring a tournament back from the archive (owner only).
+ */
+function restoreTournament(array $tournament): void {
+    if (($tournament['role'] ?? null) !== 'owner') {
+        throw new Exception(__('tadm_error_owner_only'), 403);
+    }
+    $db = Database::get();
+    $db->prepare("UPDATE tournaments SET archived_at = NULL WHERE id = ?")->execute([(int)$tournament['id']]);
+}
+
+/**
+ * Archived tournaments of an owner.
+ */
+function getArchivedTournaments(int $organizerId): array {
+    $db = Database::get();
+    $stmt = $db->prepare("
+        SELECT t.*,
+            (SELECT COUNT(*) FROM tournament_players p WHERE p.tournament_id = t.id AND p.status = 'active') AS player_count,
+            (SELECT MAX(number) FROM tournament_rounds r WHERE r.tournament_id = t.id) AS current_round
+        FROM tournaments t
+        WHERE t.organizer_id = ? AND t.deleted_at IS NULL AND t.archived_at IS NOT NULL
+        ORDER BY t.archived_at DESC
+    ");
+    $stmt->execute([$organizerId]);
+    return $stmt->fetchAll();
 }
 
 // ── Players ──────────────────────────────────────────────────────────────────

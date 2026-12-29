@@ -100,13 +100,15 @@ JSON API for scripts and other apps: `?page=api_v1&action=<action>`.
 
 | Action | Method | Params |
 |---|---|---|
-| `me`, `tournaments` | GET | |
+| `me` | GET | |
+| `tournaments` | GET | `archived=1` for the archive |
 | `tournament`, `standings`, `admins` | GET | `id` |
 | `pairings` | GET | `id`, `round` (default: last) |
 | `tournament_create` | POST | name, system, mode, online_platform, location, time_control, description, round_days, rounds_planned, counted_results, start_date, is_public |
 | `tournament_update` | POST | `id` + any field above (partial) |
 | `tournament_finish`, `tournament_reopen` | POST | `id` |
-| `tournament_delete` | POST | `id` (creator only) |
+| `tournament_delete` | POST | `id` (creator only): 1st call → archive, on an archived tournament → deleted (always soft) |
+| `tournament_restore` | POST | `id` (creator only): back from the archive |
 | `players_add` | POST | `id`, `players: [{first_name, last_name, rating, club, online_handle, email}]` |
 | `player_update`, `player_remove`, `player_reinstate` | POST | `id`, `player_id` (+ fields) |
 | `absence_set` | POST | `id`, `player_id`, `absent`, `round` (default: next) |

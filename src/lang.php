@@ -583,6 +583,22 @@ $translations = [
         'api_key_revoked' => 'Key revoked.',
         'api_usage' => 'Example:',
 
+        // Tournament archive
+        'tour_tab_active' => 'Active',
+        'tour_archive' => 'Archive',
+        'tour_archive_none' => 'The archive is empty.',
+        'tour_archive_desc' => 'Deleted tournaments wait here: you can restore them or delete them for good. Their public page is no longer visible.',
+        'tour_archive_banner' => 'This tournament is in the archive.',
+        'tour_archive_hint' => 'The tournament goes to the archive, where you can restore it.',
+        'tour_archive_confirm' => 'Move the tournament to the archive? Its public page will no longer be visible.',
+        'tour_archived_msg' => 'Tournament moved to the archive.',
+        'tour_archived_on' => 'Archived on',
+        'tour_restore' => 'Restore',
+        'tour_restored_msg' => 'Tournament restored.',
+        'tour_delete_final' => 'Delete for good',
+        'tour_delete_final_confirm' => 'Delete this tournament for good? It will disappear from the archive.',
+        'tour_deleted_final' => 'Tournament deleted.',
+
         // Footer
         'footer_text' => 'is open source software.',
         'footer_github' => 'View on GitHub',
@@ -1166,6 +1182,22 @@ $translations = [
         'api_revoke_confirm' => 'Revocare questa chiave? Ciò che la usa smetterà di funzionare.',
         'api_key_revoked' => 'Chiave revocata.',
         'api_usage' => 'Esempio:',
+
+        // Archivio tornei
+        'tour_tab_active' => 'Attivi',
+        'tour_archive' => 'Archivio',
+        'tour_archive_none' => 'L\'archivio è vuoto.',
+        'tour_archive_desc' => 'I tornei eliminati restano qui: puoi ripristinarli o eliminarli definitivamente. La loro pagina pubblica non è più visibile.',
+        'tour_archive_banner' => 'Questo torneo è in archivio.',
+        'tour_archive_hint' => 'Il torneo va in archivio, da dove potrai ripristinarlo.',
+        'tour_archive_confirm' => 'Spostare il torneo in archivio? La sua pagina pubblica non sarà più visibile.',
+        'tour_archived_msg' => 'Torneo spostato in archivio.',
+        'tour_archived_on' => 'Archiviato il',
+        'tour_restore' => 'Ripristina',
+        'tour_restored_msg' => 'Torneo ripristinato.',
+        'tour_delete_final' => 'Elimina definitivamente',
+        'tour_delete_final_confirm' => 'Eliminare definitivamente questo torneo? Sparirà anche dall\'archivio.',
+        'tour_deleted_final' => 'Torneo eliminato.',
 
         // Footer
         'footer_text' => 'è un software open source.',

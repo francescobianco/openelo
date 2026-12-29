@@ -1,6 +1,6 @@
 <?php
 /**
- * Chess School Platform - Instructor account settings
+ * Account settings, one tab per section: profile, password, API access.
  */
 
 require_once SRC_PATH . '/auth.php';
@@ -52,19 +52,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'api_toggle':
                 setApiEnabled($instructorId, !empty($_POST['enabled']));
                 setFlash('success', !empty($_POST['enabled']) ? __('api_enabled_msg') : __('api_disabled_msg'));
-                header('Location: ?page=account#api');
+                header('Location: ?page=account&tab=api');
                 exit;
 
             case 'api_create_key':
                 // The key is shown once, right after the redirect, then forgotten
                 $_SESSION['new_api_key'] = createApiKey($instructorId, (string)($_POST['name'] ?? ''));
-                header('Location: ?page=account#api');
+                header('Location: ?page=account&tab=api');
                 exit;
 
             case 'api_revoke_key':
                 revokeApiKey($instructorId, (int)($_POST['key_id'] ?? 0));
                 setFlash('success', __('api_key_revoked'));
-                header('Location: ?page=account#api');
+                header('Location: ?page=account&tab=api');
                 exit;
 
             case 'change_password':
@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 setInstructorPassword($instructorId, $new);
 
                 setFlash('success', __('auth_password_changed'));
-                header('Location: ?page=account');
+                header('Location: ?page=account&tab=password');
                 exit;
         }
 
@@ -91,8 +91,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stats = getSchoolStats($instructorId);
+// $stats = getSchoolStats($instructorId); // LEGACY (school mission) counters, see below
 $flash = getFlash();
+$tab   = $_GET['tab'] ?? 'profile';
+if (!in_array($tab, ['profile', 'password', 'api'], true)) $tab = 'profile';
+// A failed form keeps its own tab open
+if ($error !== null) {
+    $tab = ['change_password' => 'password', 'api_toggle' => 'api', 'api_create_key' => 'api', 'api_revoke_key' => 'api'][$_POST['action'] ?? ''] ?? $tab;
+}
 $apiKeys   = getApiKeys($instructorId);
 $newApiKey = $_SESSION['new_api_key'] ?? null;
 unset($_SESSION['new_api_key']);
@@ -123,88 +129,100 @@ unset($_SESSION['new_api_key']);
         </div>
     </div>
 
-    <div class="create-grid-2">
-        <div class="create-section">
-            <h2><?= __('auth_profile') ?></h2>
-            <form method="POST" action="?page=account">
-                <?= csrfField() ?>
-                <input type="hidden" name="action" value="update_profile">
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="first_name"><?= __('auth_first_name') ?> *</label>
-                        <input type="text" id="first_name" name="first_name" required value="<?= htmlspecialchars($instructor['first_name']) ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="last_name"><?= __('auth_last_name') ?> *</label>
-                        <input type="text" id="last_name" name="last_name" required value="<?= htmlspecialchars($instructor['last_name']) ?>">
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="school_name"><?= __('auth_school_name') ?></label>
-                    <input type="text" id="school_name" name="school_name" value="<?= htmlspecialchars((string)$instructor['school_name']) ?>">
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="city"><?= __('auth_city') ?></label>
-                        <input type="text" id="city" name="city" value="<?= htmlspecialchars((string)$instructor['city']) ?>">
-                    </div>
-                    <div class="form-group">
-                        <label for="phone"><?= __('auth_phone') ?></label>
-                        <input type="tel" id="phone" name="phone" value="<?= htmlspecialchars((string)$instructor['phone']) ?>">
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="bio">Bio <small>(<?= __('common_optional') ?>)</small></label>
-                    <textarea id="bio" name="bio" rows="3"><?= htmlspecialchars((string)$instructor['bio']) ?></textarea>
-                </div>
-
-                <button type="submit" class="btn btn-primary"><?= __('common_save') ?></button>
-            </form>
-        </div>
-
-        <div class="create-section">
-            <h2><?= __('auth_change_password') ?></h2>
-            <form method="POST" action="?page=account">
-                <?= csrfField() ?>
-                <input type="hidden" name="action" value="change_password">
-
-                <div class="form-group">
-                    <label for="current_password"><?= __('auth_current_password') ?></label>
-                    <input type="password" id="current_password" name="current_password" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="new_password"><?= __('auth_new_password') ?></label>
-                    <input type="password" id="new_password" name="new_password" required minlength="8">
-                    <small class="form-hint"><?= __('auth_password_hint') ?></small>
-                </div>
-
-                <div class="form-group">
-                    <label for="password_confirm"><?= __('auth_password_confirm') ?></label>
-                    <input type="password" id="password_confirm" name="password_confirm" required minlength="8">
-                </div>
-
-                <button type="submit" class="btn btn-primary"><?= __('auth_change_password') ?></button>
-            </form>
-
-            <div class="stats" style="margin-top: 2rem;">
-                <div class="stat-card">
-                    <div class="number"><?= $stats['classes'] ?></div>
-                    <div class="label"><?= __('dash_active_classes') ?></div>
-                </div>
-                <div class="stat-card">
-                    <div class="number"><?= $stats['students'] ?></div>
-                    <div class="label"><?= __('dash_total_students') ?></div>
-                </div>
-            </div>
-        </div>
+    <div class="tabs">
+        <a href="?page=account&tab=profile" class="tab <?= $tab === 'profile' ? 'active' : '' ?>">👤 <?= __('auth_profile') ?></a>
+        <a href="?page=account&tab=password" class="tab <?= $tab === 'password' ? 'active' : '' ?>">🔒 <?= __('auth_change_password') ?></a>
+        <a href="?page=account&tab=api" class="tab <?= $tab === 'api' ? 'active' : '' ?>">🔑 <?= __('api_title') ?></a>
     </div>
 
-    <!-- ── API access ─────────────────────────────────────────────── -->
+    <div class="account-panel">
+    <?php if ($tab === 'profile'): ?>
+    <div class="create-section">
+        <h2><?= __('auth_profile') ?></h2>
+        <form method="POST" action="?page=account">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="update_profile">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="first_name"><?= __('auth_first_name') ?> *</label>
+                    <input type="text" id="first_name" name="first_name" required value="<?= htmlspecialchars($instructor['first_name']) ?>">
+                </div>
+                <div class="form-group">
+                    <label for="last_name"><?= __('auth_last_name') ?> *</label>
+                    <input type="text" id="last_name" name="last_name" required value="<?= htmlspecialchars($instructor['last_name']) ?>">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="school_name"><?= __('auth_school_name') ?></label>
+                <input type="text" id="school_name" name="school_name" value="<?= htmlspecialchars((string)$instructor['school_name']) ?>">
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="city"><?= __('auth_city') ?></label>
+                    <input type="text" id="city" name="city" value="<?= htmlspecialchars((string)$instructor['city']) ?>">
+                </div>
+                <div class="form-group">
+                    <label for="phone"><?= __('auth_phone') ?></label>
+                    <input type="tel" id="phone" name="phone" value="<?= htmlspecialchars((string)$instructor['phone']) ?>">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="bio">Bio <small>(<?= __('common_optional') ?>)</small></label>
+                <textarea id="bio" name="bio" rows="3"><?= htmlspecialchars((string)$instructor['bio']) ?></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary"><?= __('common_save') ?></button>
+        </form>
+    </div>
+
+    <?php endif; ?>
+
+    <?php if ($tab === 'password'): ?>
+    <div class="create-section">
+        <h2><?= __('auth_change_password') ?></h2>
+        <form method="POST" action="?page=account">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="change_password">
+
+            <div class="form-group">
+                <label for="current_password"><?= __('auth_current_password') ?></label>
+                <input type="password" id="current_password" name="current_password" required>
+            </div>
+
+            <div class="form-group">
+                <label for="new_password"><?= __('auth_new_password') ?></label>
+                <input type="password" id="new_password" name="new_password" required minlength="8">
+                <small class="form-hint"><?= __('auth_password_hint') ?></small>
+            </div>
+
+            <div class="form-group">
+                <label for="password_confirm"><?= __('auth_password_confirm') ?></label>
+                <input type="password" id="password_confirm" name="password_confirm" required minlength="8">
+            </div>
+
+            <button type="submit" class="btn btn-primary"><?= __('auth_change_password') ?></button>
+        </form>
+    </div>
+    <?php endif; ?>
+
+    <?php /* LEGACY (school mission) counters, no longer meaningful on the account page:
+        <div class="stats" style="margin-top: 2rem;">
+            <div class="stat-card">
+                <div class="number"><?= $stats['classes'] ?></div>
+                <div class="label"><?= __('dash_active_classes') ?></div>
+            </div>
+            <div class="stat-card">
+                <div class="number"><?= $stats['students'] ?></div>
+                <div class="label"><?= __('dash_total_students') ?></div>
+            </div>
+        </div>
+    */ ?>
+
+    <?php if ($tab === 'api'): ?>
     <section class="create-section" id="api">
         <div class="section-header">
             <h2>🔑 <?= __('api_title') ?></h2>
@@ -277,4 +295,7 @@ unset($_SESSION['new_api_key']);
 
         <p class="tour-muted tour-note"><?= __('api_usage') ?><br><code>curl -H "X-Api-Key: oe_…" "<?= htmlspecialchars(BASE_URL) ?>/?page=api_v1&amp;action=tournaments"</code></p>
     </section>
+    <?php endif; ?>
+    </div>
+
 </div>

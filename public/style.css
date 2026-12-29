@@ -2365,3 +2365,14 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .api-create-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-top: 1rem; }
 .api-create-form .form-group { margin-bottom: 0; flex: 1; min-width: 220px; }
+
+/* ── Archivio tornei ───────────────────────────────────────────────────── */
+.tour-archived-card { display: flex; flex-direction: column; gap: 0.5rem; }
+.tour-archived-card .circuit-card { opacity: 0.75; }
+.tour-archived-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0 0.25rem; }
+.tour-archived-banner { border-left-color: var(--brand-purple); }
+
+/* ── Account: una sezione per scheda ───────────────────────────────────── */
+.account-panel { max-width: 760px; }
+.account-panel > .create-section,
+.account-panel > section.create-section { margin-top: 0; }

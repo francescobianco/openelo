@@ -183,9 +183,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectTo($base . '&tab=admins');
 
             case 'delete_tournament':
-                deleteTournament($tournament);
-                setFlash('success', __('tour_deleted'));
-                redirectTo('?page=tournaments');
+                $outcome = deleteTournament($tournament);
+                setFlash('success', $outcome === 'archived' ? __('tour_archived_msg') : __('tour_deleted_final'));
+                redirectTo('?page=tournaments&view=archive');
+
+            case 'restore_tournament':
+                restoreTournament($tournament);
+                setFlash('success', __('tour_restored_msg'));
+                redirectTo($base);
         }
     } catch (Exception $e) {
         $error = $e->getMessage();
@@ -231,6 +236,27 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     <?php endif; ?>
     <?php if ($error): ?>
     <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
+    <?php endif; ?>
+
+    <?php if (!empty($tournament['archived_at'])): ?>
+    <div class="tour-next card tour-archived-banner">
+        <div>
+            <strong>🗄 <?= __('tour_archive_banner') ?></strong>
+            <div class="tour-muted"><?= __('tour_archive_desc') ?></div>
+        </div>
+        <div class="header-actions">
+            <form method="POST" action="<?= $base ?>" style="display:inline;">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="restore_tournament">
+                <button type="submit" class="btn btn-primary btn-sm"><?= __('tour_restore') ?></button>
+            </form>
+            <form method="POST" action="<?= $base ?>" style="display:inline;" onsubmit="return confirm('<?= htmlspecialchars(__('tour_delete_final_confirm'), ENT_QUOTES) ?>');">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="delete_tournament">
+                <button type="submit" class="btn btn-danger btn-sm"><?= __('tour_delete_final') ?></button>
+            </form>
+        </div>
+    </div>
     <?php endif; ?>
 
     <div class="page-header">
@@ -599,13 +625,14 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             <button type="submit" class="btn btn-primary"><?= __('common_save') ?></button>
         </form>
 
-        <?php if ($isOwner): ?>
+        <?php if ($isOwner && empty($tournament['archived_at'])): ?>
         <div class="danger-zone">
-            <form method="POST" action="<?= $base ?>" style="display:inline;" onsubmit="return confirm('<?= htmlspecialchars(__('common_confirm_delete'), ENT_QUOTES) ?>');">
+            <form method="POST" action="<?= $base ?>" style="display:inline;" onsubmit="return confirm('<?= htmlspecialchars(__('tour_archive_confirm'), ENT_QUOTES) ?>');">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete_tournament">
                 <button type="submit" class="btn btn-danger btn-sm"><?= __('common_delete') ?></button>
             </form>
+            <small class="tour-muted"><?= __('tour_archive_hint') ?></small>
         </div>
         <?php endif; ?>
     </div>
