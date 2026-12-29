@@ -108,7 +108,7 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
 
     ob_start(); ?>
     <div class="table-container">
-        <table class="tour-table">
+        <table class="tour-table tour-standings">
             <thead>
                 <tr>
                     <th><?= __('tour_rank') ?></th>

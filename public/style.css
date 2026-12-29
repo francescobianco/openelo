@@ -2565,3 +2565,11 @@ button.tour-round-chip { font-family: inherit; font-size: inherit; cursor: point
 .tour-breakdown-calc { font-variant-numeric: tabular-nums; font-weight: 600; }
 .tour-breakdown-calc strong { color: var(--brand-green-dark); font-size: 1.05rem; }
 .tour-breakdown-hint { grid-column: 2; font-size: 0.8rem; }
+
+/* ── Classifica: tutto centrato tranne il nome del giocatore ───────────── */
+.tour-standings th,
+.tour-standings td,
+.tour-standings th.num,
+.tour-standings td.num { text-align: center; }
+.tour-standings th:nth-child(2),
+.tour-standings td:nth-child(2) { text-align: left; }
