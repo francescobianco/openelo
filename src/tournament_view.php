@@ -200,6 +200,19 @@ function standingsTable(array $standings, array $tournament, array $rounds = [],
 }
 
 /**
+ * Players with two games in the same round (triangle), as a set of ids.
+ */
+function doubleRoundPlayers(array $pairings): array {
+    $count = [];
+    foreach ($pairings as $g) {
+        foreach (['white_player_id', 'black_player_id'] as $col) {
+            if ($g[$col] !== null) $count[(int)$g[$col]] = ($count[(int)$g[$col]] ?? 0) + 1;
+        }
+    }
+    return array_fill_keys(array_keys(array_filter($count, fn($n) => $n > 1)), true);
+}
+
+/**
  * Pairing row cells (white / black names) shared by public and manage pages.
  */
 function pairingPlayerCell(array $g, string $side): string {

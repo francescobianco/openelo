@@ -269,6 +269,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
             $round = $last;
             foreach ($rounds as $r) if ((int)$r['number'] === $selected) $round = $r;
             $pairings = getRoundPairings((int)$round['id']);
+            $doubles  = doubleRoundPlayers($pairings); // triangle: highlighted rows, player in bold
         ?>
         <div class="tour-round-picker">
             <?php foreach ($rounds as $r): ?>
@@ -291,9 +292,13 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                 </thead>
                 <tbody>
                     <?php foreach ($pairings as $g): ?>
-                    <tr class="<?= $g['result'] === null ? 'tour-pending' : '' ?>">
+                    <?php
+                        $wDouble = isset($doubles[(int)$g['white_player_id']]);
+                        $bDouble = $g['black_player_id'] !== null && isset($doubles[(int)$g['black_player_id']]);
+                    ?>
+                    <tr class="<?= $wDouble || $bDouble ? 'tour-double-row ' : '' ?><?= $g['result'] === null ? 'tour-pending' : '' ?>">
                         <td><?= $g['black_player_id'] === null ? '' : (int)$g['board'] ?></td>
-                        <td><?= pairingPlayerCell($g, 'white') ?></td>
+                        <td<?= $wDouble ? ' class="tour-double-player" title="' . htmlspecialchars(__('tour_double_title')) . '"' : '' ?>><?= pairingPlayerCell($g, 'white') ?></td>
                         <td class="center">
                             <?php if ($g['result'] === null): ?>
                                 <span class="tour-muted"><?= __('tour_to_play') ?></span>
@@ -304,7 +309,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                                 <br><a href="<?= htmlspecialchars($g['game_url']) ?>" target="_blank" rel="noopener nofollow" class="tour-game-link">♟ <?= __('tour_game_url') ?></a>
                             <?php endif; ?>
                         </td>
-                        <td><?= pairingPlayerCell($g, 'black') ?></td>
+                        <td<?= $bDouble ? ' class="tour-double-player" title="' . htmlspecialchars(__('tour_double_title')) . '"' : '' ?>><?= pairingPlayerCell($g, 'black') ?></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
