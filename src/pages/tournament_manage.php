@@ -668,7 +668,8 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     <?php endif; ?>
     <?php endif; ?>
 
-    <?php if ($tab === 'rounds' && $lastRound && $lastRound['status'] === 'open' && $allowsAbsence && $tournament['status'] === 'running'):
+    <?php // Hidden for now: "Riorganizza il turno" will get its own page, reachable from a link menu under Gestione turni
+    if (false && $tab === 'rounds' && $lastRound && $lastRound['status'] === 'open' && $allowsAbsence && $tournament['status'] === 'running'):
         $curAbsent = getRoundAbsences($tournamentId, (int)$lastRound['number']); ?>
     <!-- ── Re-pair the round in progress ────────────────────────────── -->
     <details class="create-section tour-repair">
