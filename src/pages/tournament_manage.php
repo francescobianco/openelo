@@ -619,6 +619,19 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
         foreach ($rounds as $r) if ((int)$r['number'] === $selected) $round = $r;
         if (!$round) $round = $lastRound;
         $pairings = getRoundPairings((int)$round['id']);
+        // Players with two games in this round (triangle): highlighted
+        $gamesInRound = [];
+        foreach ($pairings as $pg) {
+            foreach (['white_player_id', 'black_player_id'] as $col) {
+                if ($pg[$col] !== null) $gamesInRound[(int)$pg[$col]] = ($gamesInRound[(int)$pg[$col]] ?? 0) + 1;
+            }
+        }
+        $doubleCell = function (array $g, string $side) use ($gamesInRound): string {
+            $pid = $g[$side . '_player_id'];
+            $cell = pairingPlayerCell($g, $side);
+            if ($pid === null || ($gamesInRound[(int)$pid] ?? 0) < 2) return '<td>' . $cell . '</td>';
+            return '<td class="tour-double"><span class="tour-double-mark" title="' . htmlspecialchars(__('tour_double_title')) . '">△ ' . __('tour_double') . '</span> ' . $cell . '</td>';
+        };
         $resultOptions = tournamentResults();
     ?>
     <?php /* round picker moved above, together with the "Genera turno" button */ ?>
@@ -653,8 +666,8 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                         <?php foreach ($pairings as $g): ?>
                         <tr class="<?= $g['result'] === null ? 'tour-pending' : '' ?><?= $g['result'] === null && $launchBlocked && $g['black_player_id'] !== null ? ' tour-missing' : '' ?>">
                             <td><?= $g['black_player_id'] === null ? '' : (int)$g['board'] ?></td>
-                            <td><?= pairingPlayerCell($g, 'white') ?></td>
-                            <td><?= pairingPlayerCell($g, 'black') ?></td>
+                            <?= $doubleCell($g, 'white') ?>
+                            <?= $doubleCell($g, 'black') ?>
                             <td class="center">
                                 <?php if ($g['black_player_id'] === null): ?>
                                     <span class="badge badge-pending"><?= __('tour_bye') ?> · 1</span>
