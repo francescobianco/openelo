@@ -91,7 +91,7 @@ $flash       = getFlash();
             <h2><?= __('tour_list_title') ?></h2>
             <a href="?page=tournaments" class="btn btn-secondary"><?= __('nav_tournaments') ?></a>
         </div>
-        <div class="circuits-grid">
+        <div class="circuits-grid tour-grid">
             <?php foreach (array_slice($tournaments, 0, 6) as $t): ?>
             <?= tournamentCard($t, true) ?>
             <?php endforeach; ?>

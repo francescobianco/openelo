@@ -2433,3 +2433,7 @@ tbody tr:last-child td { border-bottom: none; }
 .tour-subnav a { font-weight: 700; text-decoration: none; }
 .tour-subnav a:hover { text-decoration: underline; }
 .tour-back { font-weight: 700; text-decoration: none; }
+
+/* ── Griglia dei tornei: due card per riga, una sola su schermi stretti ── */
+.circuits-grid.tour-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 720px) { .circuits-grid.tour-grid { grid-template-columns: 1fr; } }

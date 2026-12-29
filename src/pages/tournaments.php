@@ -91,7 +91,7 @@ $flash       = getFlash();
     <?php if (empty($archived)): ?>
     <p class="empty-state"><?= __('tour_archive_none') ?></p>
     <?php else: ?>
-    <div class="circuits-grid">
+    <div class="circuits-grid tour-grid">
         <?php foreach ($archived as $t): $t['role'] = 'owner'; ?>
         <div class="tour-archived-card">
             <?= tournamentCard($t, true) ?>
@@ -142,7 +142,7 @@ $flash       = getFlash();
         </div>
         <?php endif; ?>
     <?php else: ?>
-    <div class="circuits-grid">
+    <div class="circuits-grid tour-grid">
         <?php foreach ($tournaments as $t): ?>
         <?= tournamentCard($t, true) ?>
         <?php endforeach; ?>

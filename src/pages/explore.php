@@ -31,7 +31,7 @@ $tournaments = getPublicTournaments(100, $filter !== '' ? $filter : null);
         <a href="?page=register" class="btn btn-primary"><?= __('tour_hero_cta') ?></a>
     </div>
     <?php else: ?>
-    <div class="circuits-grid">
+    <div class="circuits-grid tour-grid">
         <?php foreach ($tournaments as $t): ?>
         <?= tournamentCard($t) ?>
         <?php endforeach; ?>

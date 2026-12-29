@@ -89,7 +89,7 @@ $publicTournaments = getPublicTournaments(6);
     <?php if (empty($publicTournaments)): ?>
     <p class="empty-state"><?= __('tour_public_none') ?></p>
     <?php else: ?>
-    <div class="circuits-grid">
+    <div class="circuits-grid tour-grid">
         <?php foreach ($publicTournaments as $t): ?>
         <?= tournamentCard($t) ?>
         <?php endforeach; ?>
