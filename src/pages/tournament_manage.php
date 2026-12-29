@@ -140,14 +140,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             case 'save_results':
                 $results = $_POST['result'] ?? [];
-                $urls    = $_POST['game_url'] ?? [];
+                // Game links are not supported for now: only the result is saved
+                // $urls = $_POST['game_url'] ?? [];
                 foreach ($results as $pairingId => $result) {
                     $result = trim((string)$result);
                     setPairingResult(
                         $tournamentId,
                         (int)$pairingId,
                         $result === '' ? null : $result,
-                        trim((string)($urls[$pairingId] ?? ''))
+                        null // trim((string)($urls[$pairingId] ?? ''))
                     );
                 }
                 setFlash('success', __('tour_results_saved'));
@@ -545,7 +546,9 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                             <th><?= __('tour_white') ?></th>
                             <th class="center"><?= __('tour_result') ?></th>
                             <th><?= __('tour_black') ?></th>
+                            <?php /* Game link: not supported for now
                             <th><?= __('tour_game_url') ?></th>
+                            */ ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -566,11 +569,13 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                                 <?php endif; ?>
                             </td>
                             <td><?= pairingPlayerCell($g, 'black') ?></td>
+                            <?php /* Game link: not supported for now
                             <td>
                                 <?php if ($g['black_player_id'] !== null): ?>
                                 <input type="url" name="game_url[<?= (int)$g['id'] ?>]" value="<?= htmlspecialchars((string)$g['game_url']) ?>" placeholder="https://lichess.org/..." class="tour-url-input">
                                 <?php endif; ?>
                             </td>
+                            */ ?>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>

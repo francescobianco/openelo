@@ -2486,3 +2486,16 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .tour-url-input { font-weight: 600; font-size: 0.85rem; }
 .tour-url-input::placeholder { color: var(--text-secondary); font-weight: 500; }
+
+/* ── Badge centrati verticalmente sul testo che li precede ─────────────── */
+.badge {
+    vertical-align: middle;
+    line-height: 1.2;
+}
+/* nei titoli "middle" cade sull'altezza della x: alziamo un filo per centrarli
+   sulle maiuscole del titolo */
+h1 > .badge, h2 > .badge, h3 > .badge {
+    position: relative;
+    top: -0.12em;
+    margin-left: 0.35rem;
+}

@@ -143,7 +143,7 @@ try {
                     'pairing_id' => (int)$g['id'], 'board' => (int)$g['board'],
                     'white' => ['id' => (int)$g['white_player_id'], 'name' => trim($g['white_last_name'] . ' ' . $g['white_first_name'])],
                     'black' => $g['black_player_id'] === null ? null : ['id' => (int)$g['black_player_id'], 'name' => trim($g['black_last_name'] . ' ' . $g['black_first_name'])],
-                    'result' => $g['result'], 'game_url' => $g['game_url'],
+                    'result' => $g['result'], // 'game_url' => $g['game_url'], (not supported for now)
                 ], getRoundPairings((int)$round['id']))]);
 
         case 'admins':
@@ -242,10 +242,11 @@ try {
         case 'results_set':
             $t = $loadTournament();
             $results = $param('results');
-            if (!is_array($results)) throw new Exception('results must be a list of {pairing_id, result, game_url}');
+            if (!is_array($results)) throw new Exception('results must be a list of {pairing_id, result}');
             foreach ($results as $r) {
                 $res = isset($r['result']) && $r['result'] !== '' ? (string)$r['result'] : null;
-                setPairingResult((int)$t['id'], (int)($r['pairing_id'] ?? 0), $res, isset($r['game_url']) ? (string)$r['game_url'] : null);
+                // game_url is not supported for now and is ignored
+                setPairingResult((int)$t['id'], (int)($r['pairing_id'] ?? 0), $res, null);
             }
             apiOk(['saved' => count($results)]);
 

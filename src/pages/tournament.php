@@ -144,7 +144,7 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                             <?php else: ?>
                                 <strong class="tour-score"><?= htmlspecialchars(resultLabel($g['result'])) ?></strong>
                             <?php endif; ?>
-                            <?php if (!empty($g['game_url'])): ?>
+                            <?php if (false && !empty($g['game_url'])): // game links not supported for now ?>
                                 <br><a href="<?= htmlspecialchars($g['game_url']) ?>" target="_blank" rel="noopener nofollow" class="tour-game-link">♟ <?= __('tour_game_url') ?></a>
                             <?php endif; ?>
                         </td>

@@ -530,10 +530,16 @@ function setPairingResult(int $tournamentId, int $pairingId, ?string $result, ?s
         throw new Exception(__('tour_error_bad_url'));
     }
 
+    // $gameUrl === null leaves the stored link untouched (the link field is not offered for now)
+    if ($gameUrl === null) {
+        $stmt = $db->prepare("UPDATE tournament_pairings SET result = ?, result_at = ? WHERE id = ?");
+        $stmt->execute([$result, $result !== null ? date('Y-m-d H:i:s') : null, $pairingId]);
+        return;
+    }
     $stmt = $db->prepare("UPDATE tournament_pairings SET result = ?, game_url = ?, result_at = ? WHERE id = ?");
     $stmt->execute([
         $result,
-        ($gameUrl === null || $gameUrl === '') ? null : $gameUrl,
+        $gameUrl === '' ? null : $gameUrl,
         $result !== null ? date('Y-m-d H:i:s') : null,
         $pairingId,
     ]);

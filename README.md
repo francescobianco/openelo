@@ -114,7 +114,7 @@ JSON API for scripts and other apps: `?page=api_v1&action=<action>`.
 | `absence_set` | POST | `id`, `player_id`, `absent`, `round` (default: next) |
 | `round_launch`, `round_cancel` | POST | `id` |
 | `round_repair` | POST | `id`, `absent: [player_id...]` |
-| `results_set` | POST | `id`, `results: [{pairing_id, result, game_url}]` |
+| `results_set` | POST | `id`, `results: [{pairing_id, result}]` |
 | `admin_invite`, `admin_revoke` | POST | `id`, `email` / `admin_id` (creator only) |
 
 ```bash
