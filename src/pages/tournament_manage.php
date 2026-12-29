@@ -47,6 +47,16 @@ function redirectTo(string $url): void {
     exit;
 }
 
+// AJAX saves (one result at a time) get JSON instead of a redirect
+$isAjax = ($_POST['ajax'] ?? '') === '1';
+function manageJson(array $data, int $status = 200): void {
+    while (ob_get_level() > 0) ob_end_clean();
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     try {
@@ -164,6 +174,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         null // trim((string)($urls[$pairingId] ?? ''))
                     );
                 }
+                if ($isAjax) {
+                    $roundNumber = (int)($_POST['round'] ?? 0);
+                    $pending = null;
+                    foreach (getTournamentRounds($tournamentId) as $rr) {
+                        if ((int)$rr['number'] === $roundNumber) $pending = (int)$rr['pending_count'];
+                    }
+                    manageJson(['ok' => true, 'message' => __('tour_result_saved'), 'round' => $roundNumber, 'pending' => $pending]);
+                }
                 setFlash('success', __('tour_results_saved'));
                 redirectTo($base . '&tab=rounds&round=' . (int)($_POST['round'] ?? 0));
 
@@ -207,6 +225,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectTo($base);
         }
     } catch (Exception $e) {
+        if ($isAjax) manageJson(['ok' => false, 'error' => $e->getMessage()], 400);
         $error = $e->getMessage();
         $tournament = getManagedTournament($tournamentId, $organizerId);
     }
@@ -526,7 +545,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
     ?>
     <div class="tour-round-picker">
         <?php foreach ($rounds as $r): ?>
-        <a href="<?= $base ?>&tab=rounds&round=<?= (int)$r['number'] ?>"
+        <a href="<?= $base ?>&tab=rounds&round=<?= (int)$r['number'] ?>" data-round="<?= (int)$r['number'] ?>"
            class="tour-round-chip <?= (int)$r['number'] === $shownRound ? 'active' : '' ?> <?= (int)$r['pending_count'] > 0 ? 'pending' : 'done' ?>">
             <?= __('tour_round') ?> <?= (int)$r['number'] ?>
         </a>
@@ -614,7 +633,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                             <td class="tour-row-actions">
                                 <?php if ($g['black_player_id'] !== null): ?>
                                 <span class="tour-row-confirm" hidden>
-                                    <button type="submit" name="only" value="<?= (int)$g['id'] ?>" class="btn btn-primary btn-sm">✓ <?= __('common_save') ?></button>
+                                    <button type="submit" name="only" value="<?= (int)$g['id'] ?>" class="btn btn-primary btn-sm" onclick="return tourResultSave(event, this)">✓ <?= __('common_save') ?></button>
                                     <button type="button" class="btn btn-secondary btn-sm" onclick="tourResultReset(this)"><?= __('common_cancel') ?></button>
                                 </span>
                                 <?php endif; ?>
@@ -634,6 +653,51 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             sel.classList.toggle('is-set', sel.value !== '');
             var box = sel.closest('tr').querySelector('.tour-row-confirm');
             if (box) box.hidden = (sel.value === sel.dataset.original);
+        }
+        // Save one result without reloading the page, so a run of results can be entered in a row
+        function tourResultSave(ev, btn) {
+            if (!window.fetch || !window.FormData) return true; // fallback: normal submit
+            ev.preventDefault();
+            var form = btn.form, row = btn.closest('tr');
+            var sel  = row.querySelector('.tour-result-select');
+            var data = new FormData();
+            data.append('csrf_token', form.querySelector('[name=csrf_token]').value);
+            data.append('action', 'save_results');
+            data.append('round', form.querySelector('[name=round]').value);
+            data.append('only', btn.value);
+            data.append(sel.name, sel.value);
+            data.append('ajax', '1');
+            btn.disabled = true;
+            fetch(form.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    btn.disabled = false;
+                    if (!res.ok) { tourToast(res.error || 'Errore', true); return; }
+                    sel.dataset.original = sel.value;
+                    tourResultChanged(sel);
+                    row.classList.toggle('tour-pending', sel.value === '');
+                    row.classList.remove('tour-missing');
+                    row.classList.add('tour-saved-flash');
+                    setTimeout(function () { row.classList.remove('tour-saved-flash'); }, 900);
+                    if (res.pending !== null) {
+                        var chip = document.querySelector('.tour-round-chip[data-round="' + res.round + '"]');
+                        if (chip) { chip.classList.toggle('pending', res.pending > 0); chip.classList.toggle('done', res.pending === 0); }
+                    }
+                    tourToast(res.message, false);
+                    // jump to the next result still to enter
+                    var next = document.querySelector('.tour-pairings tr.tour-pending .tour-result-select');
+                    if (next) next.focus();
+                })
+                .catch(function () { btn.disabled = false; tourToast('<?= htmlspecialchars(__('tour_save_failed'), ENT_QUOTES) ?>', true); });
+            return false;
+        }
+        function tourToast(msg, isError) {
+            var t = document.getElementById('tour-toast');
+            if (!t) { t = document.createElement('div'); t.id = 'tour-toast'; document.body.appendChild(t); }
+            t.textContent = msg;
+            t.className = 'tour-toast show' + (isError ? ' error' : '');
+            clearTimeout(t._h);
+            t._h = setTimeout(function () { t.className = 'tour-toast' + (isError ? ' error' : ''); }, 1800);
         }
         function tourResultReset(btn) {
             var sel = btn.closest('tr').querySelector('.tour-result-select');
