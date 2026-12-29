@@ -142,6 +142,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $results = $_POST['result'] ?? [];
                 // Game links are not supported for now: only the result is saved
                 // $urls = $_POST['game_url'] ?? [];
+                // Results are saved one at a time: the row's "Save" button sends its id in 'only'
+                $only = (int)($_POST['only'] ?? 0);
+                if ($only > 0) {
+                    $results = array_key_exists($only, $results) ? [$only => $results[$only]] : [];
+                }
                 foreach ($results as $pairingId => $result) {
                     $result = trim((string)$result);
                     setPairingResult(
@@ -549,6 +554,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                             <?php /* Game link: not supported for now
                             <th><?= __('tour_game_url') ?></th>
                             */ ?>
+                            <th class="tour-row-actions"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -560,7 +566,7 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                                 <?php if ($g['black_player_id'] === null): ?>
                                     <span class="badge badge-pending"><?= __('tour_bye') ?> · 1</span>
                                 <?php else: ?>
-                                <select name="result[<?= (int)$g['id'] ?>]" class="tour-result-select<?= $g['result'] ? ' is-set' : '' ?>" onchange="this.classList.toggle('is-set', this.value !== '')">
+                                <select name="result[<?= (int)$g['id'] ?>]" class="tour-result-select<?= $g['result'] ? ' is-set' : '' ?>" data-original="<?= htmlspecialchars((string)$g['result']) ?>" onchange="tourResultChanged(this)">
                                     <option value="">— <?= __('tour_to_play') ?> —</option>
                                     <?php foreach ($resultOptions as $value => $label): ?>
                                     <option value="<?= htmlspecialchars($value) ?>" <?= $g['result'] === $value ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
@@ -576,13 +582,36 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
                                 <?php endif; ?>
                             </td>
                             */ ?>
+                            <td class="tour-row-actions">
+                                <?php if ($g['black_player_id'] !== null): ?>
+                                <span class="tour-row-confirm" hidden>
+                                    <button type="submit" name="only" value="<?= (int)$g['id'] ?>" class="btn btn-primary btn-sm">✓ <?= __('common_save') ?></button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="tourResultReset(this)"><?= __('common_cancel') ?></button>
+                                </span>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+            <?php /* One-shot save of all results: replaced by the per-row Save / Cancel
             <button type="submit" class="btn btn-primary"><?= __('tour_save_results') ?></button>
+            */ ?>
         </form>
+        <script>
+        // Changing a result shows Save / Cancel on its row; Cancel restores the saved value
+        function tourResultChanged(sel) {
+            sel.classList.toggle('is-set', sel.value !== '');
+            var box = sel.closest('tr').querySelector('.tour-row-confirm');
+            if (box) box.hidden = (sel.value === sel.dataset.original);
+        }
+        function tourResultReset(btn) {
+            var sel = btn.closest('tr').querySelector('.tour-result-select');
+            sel.value = sel.dataset.original;
+            tourResultChanged(sel);
+        }
+        </script>
     </div>
 
     <div class="danger-zone">

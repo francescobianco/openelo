@@ -2499,3 +2499,9 @@ h1 > .badge, h2 > .badge, h3 > .badge {
     top: -0.12em;
     margin-left: 0.35rem;
 }
+
+/* ── Risultati: salva / annulla sulla riga modificata ──────────────────── */
+.tour-row-actions { width: 1%; white-space: nowrap; text-align: right; }
+.tour-row-confirm { display: inline-flex; gap: 0.4rem; animation: tour-pop 0.15s ease-out; }
+.tour-row-confirm[hidden] { display: none; }
+@keyframes tour-pop { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
