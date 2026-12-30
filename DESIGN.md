@@ -74,6 +74,10 @@ gioco.
 
 ### 2.4 Riorganizzazione di un turno avviato
 
+**Doppio turno una sola volta**: nel torneo un giocatore può fare il doppio
+turno (il triangolo) una volta sola. Vale al lancio del turno e in Rigenera
+turno; solo quando tutti l'hanno già avuto si torna a riassegnarlo.
+
 **Rigenera turno** (Gestione turni, accanto ad Annulla turno, con conferma):
 ricostruisce il turno aperto con i presenti/assenti attuali cambiando il meno
 possibile. Restano le partite con risultato e quelle senza risultato i cui

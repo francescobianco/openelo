@@ -1127,7 +1127,10 @@ function regenerateCurrentRound(array $tournament): array {
     };
 
     $evenPresent = count($present) % 2 === 0;
+    // The double round happens only once per player (previous rounds count)
+    $hadDouble = dynamicDoubleHistory($tournamentId, $number);
     $solution = null;
+    foreach ([true, false] as $onceOnly) {
     foreach ([false, true] as $allowRematch) {
         for ($undo = 0; $undo <= count($candidates); $undo++) {
             $kept = array_slice($candidates, 0, count($candidates) - $undo);
@@ -1147,9 +1150,10 @@ function regenerateCurrentRound(array $tournament): array {
             foreach (array_keys($present) as $id) if (empty($deg[$id])) $free[] = ['id' => $id];
             usort($free, fn($x, $y) => ($rankPos[$x['id']] ?? PHP_INT_MAX) <=> ($rankPos[$y['id']] ?? PHP_INT_MAX));
 
-            $new = regeneratePairFree($free, $history, $allowRematch, array_merge($fixed, $kept), $deg, $met);
-            if ($new !== null) { $solution = [$kept, $new]; break 2; }
+            $new = regeneratePairFree($free, $history, $allowRematch, array_merge($fixed, $kept), $deg, $met, $onceOnly ? $hadDouble : []);
+            if ($new !== null) { $solution = [$kept, $new]; break 3; }
         }
+    }
     }
     if ($solution === null) throw new Exception(__('tour_error_pairing_failed'));
     [$kept, $newPairs] = $solution;
@@ -1230,7 +1234,7 @@ function regenerateCurrentRound(array $tournament): array {
  * $free is ordered by ranking. Returns a list of [a, b, kind] (kind 'pair'
  * or 'join' = b already has a game this round), or null if impossible.
  */
-function regeneratePairFree(array $free, array $history, bool $allowRematch, array $currentGames, array $deg, callable $met): ?array {
+function regeneratePairFree(array $free, array $history, bool $allowRematch, array $currentGames, array $deg, callable $met, array $noDouble = []): ?array {
     $n = count($free);
     if ($n === 0) return [];
     $asPairs = fn(array $pairs) => array_map(fn($p) => [$p[0]['id'], $p[1]['id'], 'pair'], $pairs);
@@ -1250,9 +1254,11 @@ function regeneratePairFree(array $free, array $history, bool $allowRematch, arr
         sort($triples);
         $tried = 0;
         foreach ($triples as [, , $i, $d, $j]) {
+            if (isset($noDouble[$free[$i]['id']], $noDouble[$free[$d]['id']], $noDouble[$free[$j]['id']])) continue;
             if (++$tried > 400) break;
             foreach ([[$i, $d, $j], [$d, $i, $j], [$i, $j, $d]] as [$u, $dd, $l]) {
                 $upper = $free[$u]['id']; $double = $free[$dd]['id']; $lower = $free[$l]['id'];
+                if (isset($noDouble[$double])) continue; // already had the double round
                 if (!$allowRematch && ($met($double, $upper) || $met($double, $lower))) continue;
                 $rest = [];
                 foreach ($free as $k => $r) if ($k !== $i && $k !== $d && $k !== $j) $rest[] = $r;
@@ -1276,6 +1282,7 @@ function regeneratePairFree(array $free, array $history, bool $allowRematch, arr
     for ($k = $n - 1; $k >= 0; $k--) {
         $lone = $free[$k]['id'];
         foreach ($hosts as $h) {
+            if (isset($noDouble[$h])) continue; // the host would play twice: only once per tournament
             if (!$allowRematch && $met($lone, $h)) continue;
             $rest = $free; array_splice($rest, $k, 1);
             $budget = 20000;
@@ -1284,6 +1291,24 @@ function regeneratePairFree(array $free, array $history, bool $allowRematch, arr
         }
     }
     return null;
+}
+
+/**
+ * Players who already played two games in one round (triangle) before
+ * $beforeRound: in a tournament the double round happens only once per player.
+ */
+function dynamicDoubleHistory(int $tournamentId, int $beforeRound): array {
+    $count = [];
+    foreach (getAllPairings($tournamentId) as $g) {
+        $rn = (int)$g['round_number'];
+        if ($rn >= $beforeRound || $g['black_player_id'] === null) continue;
+        foreach ([(int)$g['white_player_id'], (int)$g['black_player_id']] as $id) {
+            $count[$rn][$id] = ($count[$rn][$id] ?? 0) + 1;
+        }
+    }
+    $had = [];
+    foreach ($count as $players) foreach ($players as $id => $n) if ($n > 1) $had[$id] = true;
+    return $had;
 }
 
 function pairDynamic(int $tournamentId, array $players, int $roundNumber): array {
@@ -1301,9 +1326,13 @@ function pairDynamic(int $tournamentId, array $players, int $roundNumber): array
     $history = swissHistory($tournamentId);
     $n = count($ranked);
     $met = fn($a, $b) => isset($history[$a['id']]['opponents'][$b['id']]);
+    // The double round happens only once per player; only if nobody else can
+    // take it (last resort) a player gets it a second time
+    $hadDouble = dynamicDoubleHistory($tournamentId, $roundNumber);
 
-    foreach ([false, true] as $allowRematch) {
+    foreach ([[true, false], [true, true], [false, false], [false, true]] as [$onceOnly, $allowRematch]) {
         if ($n % 2 === 0) {
+            if (!$onceOnly) break; // nothing to relax with an even number
             $budget = 200000;
             $pairs = adjacentPairPool($ranked, $history, $allowRematch, $budget);
             if ($pairs !== null) {
@@ -1327,10 +1356,13 @@ function pairDynamic(int $tournamentId, array $players, int $roundNumber): array
         sort($triples);
         $tried = 0;
         foreach ($triples as [, , $i, $d, $j]) {
+            // triples where nobody may take the double round do not count towards the limit
+            if ($onceOnly && isset($hadDouble[$ranked[$i]['id']], $hadDouble[$ranked[$d]['id']], $hadDouble[$ranked[$j]['id']])) continue;
             if (++$tried > 400) break;
             // A triple is also valid with a different player playing twice
             foreach ([[$i, $d, $j], [$d, $i, $j], [$i, $j, $d]] as [$u, $dd, $l]) {
                 $upper = $ranked[$u]; $double = $ranked[$dd]; $lower = $ranked[$l];
+                if ($onceOnly && isset($hadDouble[$double['id']])) continue;
                 if (!$allowRematch && ($met($double, $upper) || $met($double, $lower))) continue;
                 $rest = [];
                 foreach ($ranked as $k => $r) if ($k !== $i && $k !== $d && $k !== $j) $rest[] = $r;
