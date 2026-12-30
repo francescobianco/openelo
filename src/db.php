@@ -21,7 +21,9 @@ class Database {
             if (DB_TYPE === 'mysql') {
                 $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
                     DB_HOST, DB_PORT, DB_NAME);
-                self::$pdo = new PDO($dsn, DB_USER, DB_PASSWORD);
+                // Connect timeout: if MySQL does not answer, fail fast instead of
+                // leaving the PHP process hanging (and piling up requests)
+                self::$pdo = new PDO($dsn, DB_USER, DB_PASSWORD, [PDO::ATTR_TIMEOUT => 5]);
                 $needsInit = false; // MySQL migrations handled separately
             } else {
                 // SQLite
