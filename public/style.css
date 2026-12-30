@@ -2579,3 +2579,8 @@ button.tour-round-chip { font-family: inherit; font-size: inherit; cursor: point
 .tour-pairings tr.tour-double-row.tour-pending td { background: rgba(229, 164, 0, 0.24); } /* giallo delle partite da giocare, più scuro */
 .tour-pairings tr.tour-double-row td:first-child { box-shadow: inset 4px 0 0 #e5a400; }
 .tour-pairings td.tour-double-player { font-weight: 900; }
+
+/* Doppio turno anche nella pagella del giocatore */
+.tour-report tr.tour-double-row td { background: rgba(229, 164, 0, 0.24); font-weight: 800; }
+.tour-report tr.tour-double-row td:first-child { box-shadow: inset 4px 0 0 #e5a400; }
+.tour-double-tag { font-size: 0.75rem; font-weight: 900; color: #9a6b00; }

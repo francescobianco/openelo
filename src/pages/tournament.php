@@ -234,8 +234,9 @@ $organizer = trim($tournament['organizer_first_name'] . ' ' . $tournament['organ
                         </tr>
                         <?php else: $opp = $byId[$g['opp']] ?? null;
                             $outcome = $g['score'] === null ? 'pending' : ($g['score'] == 1 ? 'win' : ($g['score'] == 0.5 ? 'draw' : 'loss')); ?>
-                        <tr class="<?= isset($countedIdx[$line['i']]) ? 'tour-report-counted' : '' ?>">
-                            <td><?= $line['round'] ?></td>
+                        <?php $isDouble = count($grid[$line['round']] ?? []) > 1; // two games in this round (triangle) ?>
+                        <tr class="<?= isset($countedIdx[$line['i']]) ? 'tour-report-counted' : '' ?><?= $isDouble ? ' tour-double-row' : '' ?>"<?= $isDouble ? ' title="' . htmlspecialchars(__('tour_double_title')) . '"' : '' ?>>
+                            <td><?= $line['round'] ?><?= $isDouble ? ' <span class="tour-double-tag">×2</span>' : '' ?></td>
                             <td><span class="tour-colour tour-colour-<?= $g['colour'] === 'W' ? 'w' : 'b' ?>" title="<?= $g['colour'] === 'W' ? __('tour_white') : __('tour_black') ?>"></span></td>
                             <td>
                                 <?php if ($opp): ?>
