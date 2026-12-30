@@ -145,6 +145,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectTo($base . '&tab=players');
 
             // ── Rounds ─────────────────────────────────────────────────
+            case 'regenerate_round':
+                $r = regenerateCurrentRound($tournament);
+                setFlash('success', sprintf(__('tour_regenerated'), $r['kept'], $r['removed'], $r['created'])
+                    . ($r['rematches'] ? ' ' . sprintf(__('tour_regenerated_rematches'), $r['rematches']) : ''));
+                redirectTo($base . '&tab=rounds');
+
             case 'repair_round':
                 $created = repairCurrentRound($tournament, array_map('intval', (array)($_POST['absent'] ?? [])));
                 setFlash('success', sprintf(__('tour_repaired'), $created));
@@ -774,6 +780,13 @@ $publicUrl = '?page=tournament&id=' . $tournamentId;
             <input type="hidden" name="action" value="cancel_round">
             <button type="submit" class="btn btn-secondary btn-sm">↶ <?= __('tour_round_cancel') ?></button>
         </form>
+        <?php if ($round['status'] === 'open' && $allowsAbsence && $tournament['status'] === 'running'): ?>
+        <form method="POST" action="<?= $base ?>&tab=rounds" style="display:inline;" onsubmit="return confirm('<?= htmlspecialchars(__('tour_confirm_regenerate'), ENT_QUOTES) ?>');">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="regenerate_round">
+            <button type="submit" class="btn btn-secondary btn-sm">⟳ <?= __('tour_round_regenerate') ?></button>
+        </form>
+        <?php endif; ?>
         <?php endif; ?>
         <?php if ($tournament['status'] === 'finished'): ?>
         <form method="POST" action="<?= $base ?>" style="display:inline;">

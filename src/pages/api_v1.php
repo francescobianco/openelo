@@ -238,6 +238,9 @@ try {
             cancelLastRound($loadTournament());
             apiOk(['cancelled' => true]);
 
+        case 'round_regenerate':
+            apiOk(regenerateCurrentRound($loadTournament()));
+
         case 'round_repair':
             $created = repairCurrentRound($loadTournament(), array_map('intval', (array)$param('absent', [])));
             apiOk(['new_games' => $created]);

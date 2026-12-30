@@ -1041,6 +1041,246 @@ function repairCurrentRound(array $tournament, array $absentIds): int {
  *
  * @return array<int, array{0:int,1:?int,2:?string}>
  */
+/**
+ * "Rigenera turno": rebuild the open round after players changed state
+ * (someone became absent, someone is present again), changing as little
+ * as possible.
+ *
+ *  - games with a result stay as they are
+ *  - games without a result stay too, if both players are still present;
+ *    when some must be undone, the lowest boards go first, so the top of the
+ *    pairings (the best scores) is preserved
+ *  - the players left without a game are paired among themselves (neighbours
+ *    in the standings, triangle if they are odd, or one of them joins a
+ *    player who already has a game, from the bottom)
+ *  - rematches only if nothing else works, as few as possible, with the
+ *    colours reversed compared to their previous game
+ *
+ * Absences: the current state (the one shown in the Players tab).
+ * Players registered after the launch still start from the next round.
+ * Returns ['kept' => n, 'removed' => n, 'created' => n, 'rematches' => n].
+ */
+function regenerateCurrentRound(array $tournament): array {
+    $tournamentId = (int)$tournament['id'];
+    if ($tournament['status'] !== 'running' || !tournamentAllowsAbsences($tournament)) {
+        throw new Exception(__('tour_error_repair_not_allowed'));
+    }
+    $round = getLastRound($tournamentId);
+    if (!$round || $round['status'] !== 'open') {
+        throw new Exception(__('tour_error_no_rounds'));
+    }
+    $roundId = (int)$round['id'];
+    $number  = (int)$round['number'];
+    $maxPlayerId = $round['max_player_id'] !== null ? (int)$round['max_player_id'] : PHP_INT_MAX;
+
+    // Current absences (sticky state, stored on the next round)
+    $absentNow = getRoundAbsences($tournamentId, $number + 1);
+
+    // Ranking (BEST order) of everybody, used to order the pools
+    $rankPos = [];
+    foreach (computeStandings($tournamentId, 'dynamic') as $i => $row) $rankPos[(int)$row['id']] = $i;
+
+    // Present players for this round
+    $present = [];
+    foreach (getTournamentPlayers($tournamentId, false) as $p) {
+        $id = (int)$p['id'];
+        if ($id <= $maxPlayerId && !isset($absentNow[$id])) $present[$id] = true;
+    }
+
+    // History of the previous rounds only (the current round is being rebuilt)
+    $history = [];
+    $lastColour = []; // [a][b] => colour of a in their most recent game
+    foreach (getAllPairings($tournamentId) as $g) {
+        if ((int)$g['round_number'] >= $number || $g['black_player_id'] === null) continue;
+        $w = (int)$g['white_player_id']; $b = (int)$g['black_player_id'];
+        foreach ([$w, $b] as $id) $history[$id] = $history[$id] ?? ['opponents' => [], 'colours' => [], 'bye' => false];
+        $history[$w]['opponents'][$b] = true;
+        $history[$b]['opponents'][$w] = true;
+        if (!in_array($g['result'], ['+-', '-+', '0-0'], true)) {
+            $history[$w]['colours'][] = 'W';
+            $history[$b]['colours'][] = 'B';
+        }
+        $lastColour[$w][$b] = 'W';
+        $lastColour[$b][$w] = 'B';
+    }
+    $met = fn(int $a, int $b) => isset($history[$a]['opponents'][$b]);
+
+    // Current games: fixed (with a result) and candidates to keep (no result, both present)
+    $fixed = []; $candidates = []; $toRemove = [];
+    foreach (getRoundPairings($roundId) as $g) {
+        if ($g['result'] !== null) { $fixed[] = $g; continue; }
+        $w = (int)$g['white_player_id'];
+        $b = $g['black_player_id'] !== null ? (int)$g['black_player_id'] : null;
+        if ($b !== null && isset($present[$w]) && isset($present[$b])) $candidates[] = $g;
+        else $toRemove[] = $g;
+    }
+    // Lowest boards are undone first
+    usort($candidates, fn($x, $y) => (int)$x['board'] <=> (int)$y['board']);
+
+    $degreeOf = function (array $games): array {
+        $deg = [];
+        foreach ($games as $g) {
+            $deg[(int)$g['white_player_id']] = ($deg[(int)$g['white_player_id']] ?? 0) + 1;
+            if ($g['black_player_id'] !== null) $deg[(int)$g['black_player_id']] = ($deg[(int)$g['black_player_id']] ?? 0) + 1;
+        }
+        return $deg;
+    };
+
+    $evenPresent = count($present) % 2 === 0;
+    $solution = null;
+    foreach ([false, true] as $allowRematch) {
+        for ($undo = 0; $undo <= count($candidates); $undo++) {
+            $kept = array_slice($candidates, 0, count($candidates) - $undo);
+            $deg  = $degreeOf(array_merge($fixed, $kept));
+            // With an even number of players nobody should play twice without need:
+            // a kept unplayed game of a double player is undone (the lower one)
+            if ($evenPresent) {
+                for ($k = count($kept) - 1; $k >= 0; $k--) {
+                    $w = (int)$kept[$k]['white_player_id']; $b = (int)$kept[$k]['black_player_id'];
+                    if (($deg[$w] ?? 0) > 1 || ($deg[$b] ?? 0) > 1) {
+                        array_splice($kept, $k, 1);
+                        $deg = $degreeOf(array_merge($fixed, $kept));
+                    }
+                }
+            }
+            $free = [];
+            foreach (array_keys($present) as $id) if (empty($deg[$id])) $free[] = ['id' => $id];
+            usort($free, fn($x, $y) => ($rankPos[$x['id']] ?? PHP_INT_MAX) <=> ($rankPos[$y['id']] ?? PHP_INT_MAX));
+
+            $new = regeneratePairFree($free, $history, $allowRematch, array_merge($fixed, $kept), $deg, $met);
+            if ($new !== null) { $solution = [$kept, $new]; break 2; }
+        }
+    }
+    if ($solution === null) throw new Exception(__('tour_error_pairing_failed'));
+    [$kept, $newPairs] = $solution;
+
+    // Colours: rematches reversed; a player joining someone who already plays
+    // gets the opposite of that player's other colour; otherwise usual rules
+    $roundColour = [];
+    foreach (array_merge($fixed, $kept) as $g) {
+        $roundColour[(int)$g['white_player_id']] = 'W';
+        if ($g['black_player_id'] !== null) $roundColour[(int)$g['black_player_id']] = 'B';
+    }
+    $games = []; $rematches = 0;
+    foreach ($newPairs as $i => [$a, $b, $kind]) {
+        if ($met($a, $b)) {
+            // rematch: colours reversed compared to their last game
+            $rematches++;
+            $game = ($lastColour[$a][$b] ?? 'B') === 'W' ? [$b, $a] : [$a, $b];
+        } elseif (isset($roundColour[$a])) {
+            // a already plays this round (triangle / join): the other colour
+            $game = $roundColour[$a] === 'W' ? [$b, $a] : [$a, $b];
+        } elseif (isset($roundColour[$b])) {
+            $game = $roundColour[$b] === 'W' ? [$a, $b] : [$b, $a];
+        } else {
+            [$w, $bl] = swissColours(['id' => $a], ['id' => $b], $history, $number, $i);
+            $game = [$w, $bl];
+        }
+        $games[] = $game;
+        $roundColour[$game[0]] = 'W';
+        $roundColour[$game[1]] = 'B';
+    }
+
+    $keepIds = [];
+    foreach (array_merge($fixed, $kept) as $g) $keepIds[(int)$g['id']] = true;
+
+    $db = Database::get();
+    $db->beginTransaction();
+    try {
+        // Absences of this round = current state (not for whoever already has a result)
+        $withResult = $degreeOf($fixed);
+        $db->prepare("DELETE FROM tournament_absences WHERE tournament_id = ? AND round_number = ?")->execute([$tournamentId, $number]);
+        foreach (array_keys($absentNow) as $pid) {
+            if (empty($withResult[(int)$pid])) setPlayerAbsence($tournamentId, (int)$pid, $number, true);
+        }
+
+        $removed = 0;
+        foreach (getRoundPairings($roundId) as $g) {
+            if (!isset($keepIds[(int)$g['id']])) {
+                $db->prepare("DELETE FROM tournament_pairings WHERE id = ? AND result IS NULL")->execute([(int)$g['id']]);
+                $removed++;
+            }
+        }
+        // Boards: kept games in their order, then the new ones
+        $remaining = getRoundPairings($roundId);
+        usort($remaining, fn($x, $y) => (int)$x['board'] <=> (int)$y['board']);
+        $board = 1;
+        foreach ($remaining as $g) {
+            $db->prepare("UPDATE tournament_pairings SET board = ? WHERE id = ?")->execute([$board++, (int)$g['id']]);
+        }
+        $insert = $db->prepare("INSERT INTO tournament_pairings (tournament_id, round_id, board, white_player_id, black_player_id, result, result_at) VALUES (?, ?, ?, ?, ?, NULL, NULL)");
+        foreach ($games as [$w, $b]) {
+            $insert->execute([$tournamentId, $roundId, $board++, $w, $b]);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
+    return ['kept' => count($fixed) + count($kept), 'removed' => $removed, 'created' => count($games), 'rematches' => $rematches];
+}
+
+/**
+ * Pairs for the players left without a game in a regenerated round.
+ * $free is ordered by ranking. Returns a list of [a, b, kind] (kind 'pair'
+ * or 'join' = b already has a game this round), or null if impossible.
+ */
+function regeneratePairFree(array $free, array $history, bool $allowRematch, array $currentGames, array $deg, callable $met): ?array {
+    $n = count($free);
+    if ($n === 0) return [];
+    $asPairs = fn(array $pairs) => array_map(fn($p) => [$p[0]['id'], $p[1]['id'], 'pair'], $pairs);
+
+    if ($n % 2 === 0) {
+        $budget = 200000;
+        $pairs = adjacentPairPool($free, $history, $allowRematch, $budget);
+        return $pairs === null ? null : $asPairs($pairs);
+    }
+
+    // Odd: a triangle among the free players (from the bottom)...
+    if ($n >= 3) {
+        $triples = [];
+        for ($i = 0; $i < $n; $i++) for ($d = $i + 1; $d < $n; $d++) for ($j = $d + 1; $j < $n; $j++) {
+            $triples[] = [(3 * $n - 6) - ($i + $d + $j), $j - $i, $i, $d, $j];
+        }
+        sort($triples);
+        $tried = 0;
+        foreach ($triples as [, , $i, $d, $j]) {
+            if (++$tried > 400) break;
+            foreach ([[$i, $d, $j], [$d, $i, $j], [$i, $j, $d]] as [$u, $dd, $l]) {
+                $upper = $free[$u]['id']; $double = $free[$dd]['id']; $lower = $free[$l]['id'];
+                if (!$allowRematch && ($met($double, $upper) || $met($double, $lower))) continue;
+                $rest = [];
+                foreach ($free as $k => $r) if ($k !== $i && $k !== $d && $k !== $j) $rest[] = $r;
+                $budget = 20000;
+                $pairs = adjacentPairPool($rest, $history, $allowRematch, $budget);
+                if ($pairs !== null) {
+                    return array_merge($asPairs($pairs), [[$upper, $double, 'pair'], [$double, $lower, 'pair']]);
+                }
+            }
+        }
+    }
+
+    // ...or one free player joins a player who already has one game (lowest board first)
+    $hosts = [];
+    usort($currentGames, fn($x, $y) => (int)$y['board'] <=> (int)$x['board']);
+    foreach ($currentGames as $g) {
+        foreach ([(int)$g['black_player_id'], (int)$g['white_player_id']] as $h) {
+            if ($h && ($deg[$h] ?? 0) === 1 && !in_array($h, $hosts, true)) $hosts[] = $h;
+        }
+    }
+    for ($k = $n - 1; $k >= 0; $k--) {
+        $lone = $free[$k]['id'];
+        foreach ($hosts as $h) {
+            if (!$allowRematch && $met($lone, $h)) continue;
+            $rest = $free; array_splice($rest, $k, 1);
+            $budget = 20000;
+            $pairs = adjacentPairPool($rest, $history, $allowRematch, $budget);
+            if ($pairs !== null) return array_merge($asPairs($pairs), [[$lone, $h, 'join']]);
+        }
+    }
+    return null;
+}
+
 function pairDynamic(int $tournamentId, array $players, int $roundNumber): array {
     $available = [];
     foreach ($players as $p) $available[(int)$p['id']] = true;

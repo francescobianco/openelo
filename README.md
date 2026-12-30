@@ -113,6 +113,7 @@ JSON API for scripts and other apps: `?page=api_v1&action=<action>`.
 | `player_update`, `player_remove`, `player_reinstate` | POST | `id`, `player_id` (+ fields) |
 | `absence_set` | POST | `id`, `player_id`, `absent`, `round` (default: next) |
 | `round_launch`, `round_cancel` | POST | `id` |
+| `round_regenerate` | POST | `id`: rebuilds the open round with the current present/absent players, keeping as much as possible |
 | `round_repair` | POST | `id`, `absent: [player_id...]` |
 | `results_set` | POST | `id`, `results: [{pairing_id, result}]` |
 | `admin_invite`, `admin_revoke` | POST | `id`, `email` / `admin_id` (creator only) |

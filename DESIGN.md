@@ -74,6 +74,17 @@ gioco.
 
 ### 2.4 Riorganizzazione di un turno avviato
 
+**Rigenera turno** (Gestione turni, accanto ad Annulla turno, con conferma):
+ricostruisce il turno aperto con i presenti/assenti attuali cambiando il meno
+possibile. Restano le partite con risultato e quelle senza risultato i cui
+giocatori sono ancora presenti; se serve disfarne qualcuna si parte dal basso,
+così si preservano gli abbinamenti in alto (punteggi migliori). I giocatori
+rimasti senza partita si abbinano tra loro (vicini in classifica, triangolo se
+dispari, oppure uno si aggiunge a chi gioca già, dal basso). Le rivincite solo
+se non c'è alternativa, il meno possibile, con i colori invertiti rispetto alla
+loro partita precedente.
+
+
 Durante il mese l'organizzatore può **riabbinare** il turno in corso: le
 partite con un risultato restano, le altre vengono rifatte escludendo i
 giocatori indicati come indisponibili. Chi si è iscritto dopo il lancio non
