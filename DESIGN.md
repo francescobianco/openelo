@@ -82,7 +82,9 @@ così si preservano gli abbinamenti in alto (punteggi migliori). I giocatori
 rimasti senza partita si abbinano tra loro (vicini in classifica, triangolo se
 dispari, oppure uno si aggiunge a chi gioca già, dal basso). Le rivincite solo
 se non c'è alternativa, il meno possibile, con i colori invertiti rispetto alla
-loro partita precedente.
+loro partita precedente. I **nuovi iscritti** entrano nel turno rigenerato
+come chi comunica la presenza all'ultimo minuto (senza rigenerare, giocano
+dal turno successivo).
 
 
 Durante il mese l'organizzatore può **riabbinare** il turno in corso: le

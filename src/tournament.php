@@ -1057,7 +1057,8 @@ function repairCurrentRound(array $tournament, array $absentIds): int {
  *    colours reversed compared to their previous game
  *
  * Absences: the current state (the one shown in the Players tab).
- * Players registered after the launch still start from the next round.
+ * New entries: players registered after the launch are included too, like
+ * a last-minute change of attendance (the round's max_player_id moves up).
  * Returns ['kept' => n, 'removed' => n, 'created' => n, 'rematches' => n].
  */
 function regenerateCurrentRound(array $tournament): array {
@@ -1071,7 +1072,6 @@ function regenerateCurrentRound(array $tournament): array {
     }
     $roundId = (int)$round['id'];
     $number  = (int)$round['number'];
-    $maxPlayerId = $round['max_player_id'] !== null ? (int)$round['max_player_id'] : PHP_INT_MAX;
 
     // Current absences (sticky state, stored on the next round)
     $absentNow = getRoundAbsences($tournamentId, $number + 1);
@@ -1084,7 +1084,7 @@ function regenerateCurrentRound(array $tournament): array {
     $present = [];
     foreach (getTournamentPlayers($tournamentId, false) as $p) {
         $id = (int)$p['id'];
-        if ($id <= $maxPlayerId && !isset($absentNow[$id])) $present[$id] = true;
+        if (!isset($absentNow[$id])) $present[$id] = true; // late entries included
     }
 
     // History of the previous rounds only (the current round is being rebuilt)
@@ -1201,6 +1201,11 @@ function regenerateCurrentRound(array $tournament): array {
                 $removed++;
             }
         }
+        // Late entries now belong to this round
+        $stmt = $db->prepare("SELECT MAX(id) FROM tournament_players WHERE tournament_id = ?");
+        $stmt->execute([$tournamentId]);
+        $db->prepare("UPDATE tournament_rounds SET max_player_id = ? WHERE id = ?")->execute([(int)$stmt->fetchColumn(), $roundId]);
+
         // Boards: kept games in their order, then the new ones
         $remaining = getRoundPairings($roundId);
         usort($remaining, fn($x, $y) => (int)$x['board'] <=> (int)$y['board']);
